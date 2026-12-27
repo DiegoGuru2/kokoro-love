@@ -99,7 +99,7 @@ export function AdminCategoriesTab({
     <div className="grid gap-6 lg:grid-cols-12 items-start">
       <form
         onSubmit={handleSubmit}
-        className="lg:col-span-5 rounded-3xl border border-kokoro-soft bg-white p-6 shadow-kokoro-sm space-y-4"
+        className="min-w-0 lg:col-span-5 rounded-3xl border border-kokoro-soft bg-white p-5 sm:p-6 shadow-kokoro-sm space-y-4"
       >
         <div className="flex items-center gap-2 text-kokoro-wine">
           <Layers className="h-5 w-5 text-kokoro-primary" />
@@ -175,7 +175,7 @@ export function AdminCategoriesTab({
         </div>
       </form>
 
-      <div className="lg:col-span-7 grid gap-4 sm:grid-cols-2">
+      <div className="min-w-0 lg:col-span-7 grid gap-4 sm:grid-cols-2">
         {categories.map((cat) => (
           <div
             key={cat.id}
@@ -397,7 +397,7 @@ export function AdminPromotionsTab({
     <div className="grid gap-6 lg:grid-cols-12 items-start">
       <form
         onSubmit={handleCreate}
-        className="lg:col-span-5 rounded-3xl border border-kokoro-soft bg-white p-6 shadow-kokoro-sm space-y-4"
+        className="min-w-0 lg:col-span-5 rounded-3xl border border-kokoro-soft bg-white p-5 sm:p-6 shadow-kokoro-sm space-y-4"
       >
         <div className="flex items-center gap-2 text-kokoro-wine">
           <Tag className="h-5 w-5 text-kokoro-primary" />
@@ -473,7 +473,7 @@ export function AdminPromotionsTab({
         </button>
       </form>
 
-      <div className="lg:col-span-7 space-y-3">
+      <div className="min-w-0 lg:col-span-7 space-y-3">
         {promotions.map((p) => (
           <div
             key={p.id}

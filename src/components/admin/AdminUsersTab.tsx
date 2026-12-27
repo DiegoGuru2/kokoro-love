@@ -112,7 +112,7 @@ export default function AdminUsersTab({
       <div className="grid gap-6 lg:grid-cols-12 items-start">
         <form
           onSubmit={handleCreateUser}
-          className="lg:col-span-5 rounded-3xl border border-kokoro-soft bg-white p-6 shadow-kokoro-sm space-y-4"
+          className="min-w-0 lg:col-span-5 rounded-3xl border border-kokoro-soft bg-white p-5 sm:p-6 shadow-kokoro-sm space-y-4"
         >
           <div className="flex items-center gap-2 text-kokoro-wine">
             <UserPlus className="h-5 w-5 text-kokoro-primary" />
@@ -174,7 +174,7 @@ export default function AdminUsersTab({
           </button>
         </form>
 
-        <div className="lg:col-span-7 space-y-3">
+        <div className="min-w-0 lg:col-span-7 space-y-3">
           {users.map((u) => (
             <div
               key={u.id}
