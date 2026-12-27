@@ -2,11 +2,11 @@ import type { APIRoute } from 'astro';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../../db';
 import { users } from '../../../db/schema';
-import { hashPassword, requireAdmin, logAudit } from '../../../lib/auth';
+import { hashPassword, requireAdmin, revokeUserSessions, logAudit } from '../../../lib/auth';
 import { updateUserSchema } from '../../../lib/validations';
 
 export const PATCH: APIRoute = async ({ params, request, cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'users');
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
@@ -44,6 +44,11 @@ export const PATCH: APIRoute = async ({ params, request, cookies }) => {
 
     await db.update(users).set(updatePayload).where(eq(users.id, id));
 
+    // Revoke existing sessions whenever password changes or account is disabled
+    if (d.password || d.isActive === false) {
+      await revokeUserSessions(id);
+    }
+
     await logAudit({
       user: auth,
       action: d.password ? 'CHANGE_USER_PASSWORD' : 'UPDATE_USER',
@@ -63,7 +68,7 @@ export const PATCH: APIRoute = async ({ params, request, cookies }) => {
 };
 
 export const DELETE: APIRoute = async ({ params, cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'users');
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);

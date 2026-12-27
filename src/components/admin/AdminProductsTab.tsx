@@ -358,7 +358,7 @@ export default function AdminProductsTab({ products, categories, mediaAssets, on
 
       {/* Product Table */}
       <div className="overflow-x-auto rounded-3xl border border-kokoro-soft bg-white shadow-kokoro-sm">
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[740px] text-left text-sm">
           <thead className="border-b border-kokoro-soft bg-kokoro-surface/70 text-[11px] font-bold uppercase tracking-wider text-kokoro-wine">
             <tr>
               <th className="px-5 py-3.5">Producto</th>

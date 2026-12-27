@@ -20,12 +20,13 @@
     color: var(--kokoro-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
 
   body {
     background-color: var(--kokoro-bg);
     color: var(--kokoro-ink);
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   h1, h2, h3, .font-display {

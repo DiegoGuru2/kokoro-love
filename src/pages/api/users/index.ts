@@ -7,7 +7,7 @@ import { getAdminUsersAndRoles } from '../../../lib/store';
 import { createUserSchema } from '../../../lib/validations';
 
 export const GET: APIRoute = async ({ cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'users');
   if (auth instanceof Response) return auth;
 
   const data = await getAdminUsersAndRoles();
@@ -18,7 +18,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 };
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'users');
   if (auth instanceof Response) return auth;
 
   try {

@@ -6,7 +6,7 @@ import { requireAdmin, logAudit } from '../../../lib/auth';
 import { updateOrderSchema } from '../../../lib/validations';
 
 export const PATCH: APIRoute = async ({ params, request, cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'orders');
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
@@ -58,7 +58,7 @@ export const PATCH: APIRoute = async ({ params, request, cookies }) => {
 };
 
 export const DELETE: APIRoute = async ({ params, cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'orders');
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);

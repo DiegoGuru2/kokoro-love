@@ -2,21 +2,24 @@ import type { APIRoute } from 'astro';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../../db';
 import { products, productImages, productVariants, inventory } from '../../../db/schema';
-import { requireAdmin, logAudit } from '../../../lib/auth';
+import { getSessionUser, requireAdmin, logAudit } from '../../../lib/auth';
 import { getProducts } from '../../../lib/store';
 import { productSchema, slugify } from '../../../lib/validations';
 
-export const GET: APIRoute = async ({ url }) => {
-  const all = url.searchParams.get('all') === 'true';
+export const GET: APIRoute = async ({ url, cookies }) => {
+  const admin = await getSessionUser(cookies);
+  const all = url.searchParams.get('all') === 'true' && Boolean(admin);
   const data = await getProducts(!all);
-  return new Response(JSON.stringify(data), {
+  // Never leak internal costPrice to unauthenticated public callers
+  const safe = admin ? data : data.map(({ costPrice: _hidden, ...rest }) => ({ ...rest, costPrice: null }));
+  return new Response(JSON.stringify(safe), {
     status: 200,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 };
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'products');
   if (auth instanceof Response) return auth;
 
   try {

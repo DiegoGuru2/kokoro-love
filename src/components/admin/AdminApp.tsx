@@ -280,21 +280,22 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-kokoro-soft bg-white/90 px-5 py-4 backdrop-blur-md">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-4 border-b border-kokoro-soft bg-white/92 px-4 sm:px-5 py-3.5 backdrop-blur-md">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden rounded-xl border border-kokoro-soft p-2 text-kokoro-wine"
+              aria-label="Abrir menú administrativo"
+              className="lg:hidden shrink-0 rounded-xl border border-kokoro-soft p-2 text-kokoro-wine"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div>
-              <h1 className="font-display text-2xl font-bold text-kokoro-wine leading-none">
+            <div className="min-w-0">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-kokoro-wine leading-none truncate">
                 {navItems.find((n) => n.key === tab)?.label}
               </h1>
-              <p className="text-xs text-kokoro-ink/60 mt-0.5">
-                Sesión: {data.user.name} ({data.user.email}) · TiDB Cloud en vivo
+              <p className="text-[11px] sm:text-xs text-kokoro-ink/60 mt-0.5 truncate">
+                {data.user.email} · TiDB Cloud
               </p>
             </div>
           </div>
@@ -303,10 +304,10 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
             type="button"
             onClick={refreshData}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-full border border-kokoro-soft bg-kokoro-bg px-4 py-2 text-xs font-semibold text-kokoro-wine hover:bg-kokoro-surface cursor-pointer"
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-kokoro-soft bg-kokoro-bg px-3.5 sm:px-4 py-2 text-xs font-semibold text-kokoro-wine hover:bg-kokoro-surface cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            Sincronizar
+            <span className="hidden sm:inline">Sincronizar</span>
           </button>
         </header>
 
@@ -323,7 +324,7 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
           </div>
         )}
 
-        <main className="flex-1 p-5 sm:p-7 max-w-7xl w-full mx-auto space-y-6">
+        <main className="flex-1 p-4 sm:p-7 max-w-7xl w-full mx-auto space-y-6 min-w-0">
           {tab === 'dashboard' && (
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { getDb, isDatabaseConfigured } from '../../../db';
 import {
   orders,
@@ -7,16 +7,18 @@ import {
   customizations,
   customers,
   products,
+  productVariants,
   inventory,
   promotions,
   payments,
 } from '../../../db/schema';
 import { requireAdmin } from '../../../lib/auth';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '../../../lib/security';
 import { getOrdersWithDetails, getStoreSettings } from '../../../lib/store';
 import { createOrderSchema } from '../../../lib/validations';
 
 export const GET: APIRoute = async ({ cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'orders');
   if (auth instanceof Response) return auth;
 
   try {
@@ -39,6 +41,18 @@ export const POST: APIRoute = async ({ request }) => {
     });
   }
 
+  // Anti-spam / inventory-drain protection: max 10 orders per IP per 15 min
+  const ip = getClientIp(request);
+  const limit = checkRateLimit({
+    bucket: 'create_order',
+    key: ip,
+    maxRequests: 10,
+    windowMs: 15 * 60 * 1000,
+  });
+  if (!limit.allowed) {
+    return rateLimitResponse(limit.retryAfterSec, 'Has enviado varios pedidos seguidos. Intenta nuevamente en unos minutos.');
+  }
+
   try {
     const body = await request.json();
     const parsed = createOrderSchema.safeParse(body);
@@ -53,7 +67,7 @@ export const POST: APIRoute = async ({ request }) => {
     const db = getDb();
     const storeSettings = await getStoreSettings();
 
-    // Resolve products from DB to prevent client-side price tampering
+    // Resolve products, variants, and stock STRICTLY from TiDB (never trust client prices or modifiers!)
     const resolvedItems: Array<{
       productId: number;
       productName: string;
@@ -68,15 +82,51 @@ export const POST: APIRoute = async ({ request }) => {
     let subtotal = 0;
 
     for (const item of input.items) {
-      const [prod] = await db.select().from(products).where(eq(products.id, item.productId)).limit(1);
+      const [prod] = await db
+        .select()
+        .from(products)
+        .where(and(eq(products.id, item.productId), eq(products.isActive, true)))
+        .limit(1);
+
       if (!prod) {
         return new Response(
-          JSON.stringify({ error: `El producto #${item.productId} ya no está disponible.` }),
+          JSON.stringify({ error: `Uno de los productos seleccionados ya no está disponible.` }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }
         );
       }
 
-      const unitPrice = Number(prod.price) + Number(item.unitPriceModifier || 0);
+      // Check real stock in TiDB
+      const [inv] = await db.select().from(inventory).where(eq(inventory.productId, prod.id)).limit(1);
+      if (inv && !inv.allowBackorder && inv.stockQuantity < item.quantity) {
+        return new Response(
+          JSON.stringify({
+            error: `Stock insuficiente para "${prod.name}" (disponible: ${inv.stockQuantity}).`,
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // Look up variant price modifier directly from TiDB (anti-price-tampering!)
+      let serverPriceModifier = 0;
+      let resolvedVariantName: string | null = null;
+      const productVariantRows = await db
+        .select()
+        .from(productVariants)
+        .where(and(eq(productVariants.productId, prod.id), eq(productVariants.isActive, true)));
+
+      if (item.variantName && productVariantRows.length > 0) {
+        const matchedVariant = productVariantRows.find((v) => v.name === item.variantName);
+        if (matchedVariant) {
+          serverPriceModifier = Math.max(0, Number(matchedVariant.priceModifier || 0));
+          resolvedVariantName = matchedVariant.name;
+        } else {
+          // Variant name did not match any active DB variant; default safely to base variant
+          resolvedVariantName = productVariantRows[0].name;
+          serverPriceModifier = Math.max(0, Number(productVariantRows[0].priceModifier || 0));
+        }
+      }
+
+      const unitPrice = Number((Number(prod.price) + serverPriceModifier).toFixed(2));
       const totalPrice = Number((unitPrice * item.quantity).toFixed(2));
       subtotal += totalPrice;
 
@@ -84,7 +134,7 @@ export const POST: APIRoute = async ({ request }) => {
         productId: prod.id,
         productName: prod.name,
         productImage: prod.imageUrl,
-        variantName: item.variantName || null,
+        variantName: resolvedVariantName,
         quantity: item.quantity,
         unitPrice,
         totalPrice,
@@ -94,7 +144,7 @@ export const POST: APIRoute = async ({ request }) => {
 
     subtotal = Number(subtotal.toFixed(2));
 
-    // Validate promo code if provided
+    // Validate promo code server-side
     let discountAmount = 0;
     let appliedPromoCode: string | null = null;
     if (input.promoCode && input.promoCode.trim()) {
@@ -154,7 +204,8 @@ export const POST: APIRoute = async ({ request }) => {
       [customer] = await db.select().from(customers).where(eq(customers.phone, cleanPhone)).limit(1);
     }
 
-    const orderCode = `KKR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const randomSuffix = Math.floor(10000 + Math.random() * 89999);
+    const orderCode = `KKR-${new Date().getFullYear()}-${randomSuffix}`;
 
     await db.insert(orders).values({
       orderCode,
@@ -215,7 +266,6 @@ export const POST: APIRoute = async ({ request }) => {
         customizationId,
       });
 
-      // Decrement inventory safely (floor at 0)
       await db
         .update(inventory)
         .set({
@@ -232,7 +282,6 @@ export const POST: APIRoute = async ({ request }) => {
       reference: orderCode,
     });
 
-    // Build rich WhatsApp order message
     const lines: string[] = [
       storeSettings.whatsapp_greeting || '¡Hola Kokoro Love! Quiero confirmar mi pedido:',
       '',
@@ -250,30 +299,18 @@ export const POST: APIRoute = async ({ request }) => {
       lines.push(
         `• ${item.quantity}x ${item.productName}${item.variantName ? ` (${item.variantName})` : ''} — $${item.totalPrice.toFixed(2)}`
       );
-      if (item.customization?.recipientName) {
-        lines.push(`   Para: ${item.customization.recipientName}`);
-      }
-      if (item.customization?.ribbonColor) {
-        lines.push(`   Color / lazo: ${item.customization.ribbonColor}`);
-      }
-      if (item.customization?.presentationType) {
-        lines.push(`   Presentación: ${item.customization.presentationType}`);
-      }
-      if (item.customization?.cardMessage) {
-        lines.push(`   Dedicatoria: "${item.customization.cardMessage}"`);
-      }
+      if (item.customization?.recipientName) lines.push(`   Para: ${item.customization.recipientName}`);
+      if (item.customization?.ribbonColor) lines.push(`   Color / lazo: ${item.customization.ribbonColor}`);
+      if (item.customization?.presentationType) lines.push(`   Presentación: ${item.customization.presentationType}`);
+      if (item.customization?.cardMessage) lines.push(`   Dedicatoria: "${item.customization.cardMessage}"`);
     }
 
     lines.push('');
     lines.push(`Subtotal: $${subtotal.toFixed(2)}`);
-    if (discountAmount > 0) {
-      lines.push(`Descuento (${appliedPromoCode}): -$${discountAmount.toFixed(2)}`);
-    }
+    if (discountAmount > 0) lines.push(`Descuento (${appliedPromoCode}): -$${discountAmount.toFixed(2)}`);
     lines.push(`Envío: ${deliveryFee === 0 ? 'GRATIS' : `$${deliveryFee.toFixed(2)}`}`);
     lines.push(`*TOTAL: $${total.toFixed(2)} USD*`);
-    if (input.notes) {
-      lines.push(`Notas: ${input.notes}`);
-    }
+    if (input.notes) lines.push(`Notas: ${input.notes}`);
 
     const waPhone = (storeSettings.whatsapp_number || '593990000000').replace(/\D/g, '');
     const whatsappUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(lines.filter(Boolean).join('\n'))}`;

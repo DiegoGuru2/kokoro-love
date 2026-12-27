@@ -94,9 +94,9 @@ export default function ProductCustomizer({ product, whatsappNumber, brandMotto 
   }
 
   return (
-    <div className="grid gap-10 lg:grid-cols-12 items-start">
+    <div className="grid gap-8 lg:gap-10 lg:grid-cols-12 items-start">
       {/* Left: Photo + Live Greeting Card Preview */}
-      <div className="lg:col-span-6 space-y-6">
+      <div className="lg:col-span-6 min-w-0 space-y-6">
         <div className="relative overflow-hidden rounded-[2rem] border border-kokoro-soft bg-white shadow-kokoro">
           <img
             src={activeImageUrl || product.imageUrl}
@@ -192,7 +192,7 @@ export default function ProductCustomizer({ product, whatsappNumber, brandMotto 
       </div>
 
       {/* Right: Product Info & Interactive Customizer */}
-      <div className="lg:col-span-6 space-y-6 rounded-[2rem] border border-kokoro-soft bg-white p-6 sm:p-8 shadow-kokoro">
+      <div className="lg:col-span-6 min-w-0 space-y-6 rounded-3xl sm:rounded-[2rem] border border-kokoro-soft bg-white p-5 sm:p-8 shadow-kokoro">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-kokoro-ink/60">
             <span className="font-semibold uppercase tracking-widest text-kokoro-rosegold">
@@ -399,8 +399,8 @@ export default function ProductCustomizer({ product, whatsappNumber, brandMotto 
 
         {/* Quantity + CTA */}
         <div className="space-y-3 pt-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex items-center rounded-full border border-kokoro-soft bg-kokoro-bg">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="inline-flex items-center justify-center rounded-full border border-kokoro-soft bg-kokoro-bg self-start sm:self-auto">
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}

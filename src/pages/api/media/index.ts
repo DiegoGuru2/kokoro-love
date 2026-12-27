@@ -3,11 +3,12 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../../../db';
 import { mediaAssets } from '../../../db/schema';
 import { requireAdmin, logAudit } from '../../../lib/auth';
+import { isSafeMediaUrl, verifyImageMagicBytes } from '../../../lib/security';
 import { getMediaAssets, getStoreSettings } from '../../../lib/store';
 import { createMediaSchema } from '../../../lib/validations';
 
 export const GET: APIRoute = async ({ cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'media');
   if (auth instanceof Response) return auth;
 
   const list = await getMediaAssets();
@@ -18,7 +19,7 @@ export const GET: APIRoute = async ({ cookies }) => {
 };
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'media');
   if (auth instanceof Response) return auth;
 
   try {
@@ -36,6 +37,12 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
     // Case 1: External URL directly registered (e.g. Cloudinary or web URL)
     if (d.externalUrl && !d.dataBase64) {
+      if (!isSafeMediaUrl(d.externalUrl)) {
+        return new Response(JSON.stringify({ error: 'Solo se permiten URLs https:// válidas.' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       const provider = d.externalUrl.includes('cloudinary.com') ? 'cloudinary' : 'external';
       const res = await db.insert(mediaAssets).values({
         title: d.title,
@@ -105,6 +112,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         status: 400,
         headers: { 'Content-Type': 'application/json' },
       });
+    }
+
+    // Verify genuine binary image header (blocks spoofed HTML/JS/SVG payloads!)
+    const decodedBuf = Buffer.from(pureBase64, 'base64');
+    if (!verifyImageMagicBytes(decodedBuf, mimeType)) {
+      return new Response(
+        JSON.stringify({ error: 'El archivo no coincide con una imagen válida (JPG, PNG, WebP o GIF).' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
     }
 
     // Check if Cloudinary unsigned preset is configured in Settings or Env

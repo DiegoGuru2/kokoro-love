@@ -239,7 +239,7 @@ export default function CheckoutCart({
   return (
     <div className="grid gap-8 lg:grid-cols-12 items-start">
       {/* Left: Cart Items + Coupon */}
-      <div className="lg:col-span-7 space-y-5">
+      <div className="lg:col-span-7 min-w-0 space-y-5">
         <div className="rounded-3xl border border-kokoro-soft bg-white p-6 shadow-kokoro-sm space-y-4">
           <h2 className="font-display text-2xl font-bold text-kokoro-wine">
             Detalles en tu pedido ({items.reduce((s, i) => s + i.quantity, 0)})
@@ -335,19 +335,19 @@ export default function CheckoutCart({
             <h3 className="font-display text-xl font-bold">Código Promocional</h3>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
               value={promoInput}
               onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
               placeholder="Ej: KOKORO10"
-              className="flex-1 rounded-full border border-kokoro-soft bg-kokoro-bg px-4 py-2.5 text-sm uppercase tracking-wider text-kokoro-ink focus:border-kokoro-primary focus:outline-none"
+              className="min-w-0 flex-1 rounded-full border border-kokoro-soft bg-kokoro-bg px-4 py-2.5 text-sm uppercase tracking-wider text-kokoro-ink focus:border-kokoro-primary focus:outline-none"
             />
             <button
               type="button"
               disabled={validatingPromo}
               onClick={() => validatePromo()}
-              className="btn-kokoro-primary rounded-full px-5 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
+              className="btn-kokoro-primary shrink-0 rounded-full px-5 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
               {validatingPromo ? 'Validando...' : 'Aplicar'}
             </button>
@@ -395,7 +395,7 @@ export default function CheckoutCart({
       {/* Right: Buyer & Delivery Form + Summary */}
       <form
         onSubmit={handleSubmitOrder}
-        className="lg:col-span-5 rounded-[2rem] border border-kokoro-soft bg-white p-6 sm:p-7 shadow-kokoro space-y-5"
+        className="lg:col-span-5 min-w-0 rounded-3xl sm:rounded-[2rem] border border-kokoro-soft bg-white p-5 sm:p-7 shadow-kokoro space-y-5"
       >
         <h2 className="font-display text-2xl font-bold text-kokoro-wine">Datos de Entrega y Confirmación</h2>
 

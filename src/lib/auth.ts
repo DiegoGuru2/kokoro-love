@@ -1,11 +1,42 @@
 import crypto from 'node:crypto';
 import type { AstroCookies } from 'astro';
-import { eq, and, gt } from 'drizzle-orm';
+import { eq, and, gt, lt } from 'drizzle-orm';
 import { getDb, isDatabaseConfigured } from '../db';
 import { sessions, users, roles, auditLogs } from '../db/schema';
 
 export const SESSION_COOKIE_NAME = 'kokoro_admin_session';
 const SESSION_TTL_DAYS = 7;
+
+export type AdminPermission =
+  | 'all'
+  | 'orders'
+  | 'inventory'
+  | 'customers'
+  | 'products'
+  | 'categories'
+  | 'media'
+  | 'promotions'
+  | 'settings'
+  | 'users'
+  | 'audit';
+
+function readSecret(): string {
+  const fromProc = typeof process !== 'undefined' ? process.env?.SESSION_SECRET : undefined;
+  let fromMeta: string | undefined;
+  try {
+    fromMeta = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.SESSION_SECRET;
+  } catch {
+    // ignore
+  }
+  const secret = fromProc || fromMeta;
+  if (!secret || secret.length < 16) {
+    if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+      console.warn('[auth] WARNING: SESSION_SECRET env var should be configured with 32+ random chars.');
+    }
+    return 'kokoro-love-dev-fallback-secret-change-me-2026';
+  }
+  return secret;
+}
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -24,8 +55,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 }
 
 function hashToken(rawToken: string): string {
-  const secret = process.env.SESSION_SECRET || 'kokoro-love-session-secret-key-2026';
-  return crypto.createHmac('sha256', secret).update(rawToken).digest('hex');
+  return crypto.createHmac('sha256', readSecret()).update(rawToken).digest('hex');
 }
 
 export interface AuthUser {
@@ -40,7 +70,11 @@ export async function createAdminSession(userId: number, cookies: AstroCookies):
   const db = getDb();
   const rawToken = crypto.randomBytes(32).toString('hex');
   const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
+
+  // Prune expired sessions opportunistically
+  await db.delete(sessions).where(lt(sessions.expiresAt, now)).catch(() => {});
 
   await db.insert(sessions).values({
     tokenHash,
@@ -50,7 +84,7 @@ export async function createAdminSession(userId: number, cookies: AstroCookies):
 
   await db
     .update(users)
-    .set({ lastLoginAt: new Date() })
+    .set({ lastLoginAt: now })
     .where(eq(users.id, userId));
 
   const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
@@ -63,6 +97,16 @@ export async function createAdminSession(userId: number, cookies: AstroCookies):
   });
 
   return rawToken;
+}
+
+export async function revokeUserSessions(userId: number): Promise<void> {
+  if (!isDatabaseConfigured()) return;
+  try {
+    const db = getDb();
+    await db.delete(sessions).where(eq(sessions.userId, userId));
+  } catch (err) {
+    console.error('[auth] Failed to revoke sessions:', err);
+  }
 }
 
 export async function destroyAdminSession(cookies: AstroCookies): Promise<void> {
@@ -82,7 +126,7 @@ export async function destroyAdminSession(cookies: AstroCookies): Promise<void> 
 export async function getSessionUser(cookies: AstroCookies): Promise<AuthUser | null> {
   if (!isDatabaseConfigured()) return null;
   const rawToken = cookies.get(SESSION_COOKIE_NAME)?.value;
-  if (!rawToken) return null;
+  if (!rawToken || rawToken.length < 32) return null;
 
   try {
     const db = getDb();
@@ -107,12 +151,13 @@ export async function getSessionUser(cookies: AstroCookies): Promise<AuthUser | 
     const match = rows[0];
     if (!match || !match.isActive) return null;
 
-    let permissions: string[] = ['all'];
+    let permissions: string[] = [];
     if (match.permissionsJson) {
       try {
-        permissions = JSON.parse(match.permissionsJson);
+        const parsed = JSON.parse(match.permissionsJson);
+        if (Array.isArray(parsed)) permissions = parsed.map(String);
       } catch {
-        permissions = ['all'];
+        permissions = [];
       }
     }
 
@@ -129,11 +174,26 @@ export async function getSessionUser(cookies: AstroCookies): Promise<AuthUser | 
   }
 }
 
-export async function requireAdmin(cookies: AstroCookies): Promise<AuthUser | Response> {
+export function hasPermission(user: AuthUser, required?: AdminPermission): boolean {
+  if (!required) return true;
+  if (user.permissions.includes('all')) return true;
+  return user.permissions.includes(required);
+}
+
+export async function requireAdmin(
+  cookies: AstroCookies,
+  requiredPermission?: AdminPermission
+): Promise<AuthUser | Response> {
   const user = await getSessionUser(cookies);
   if (!user) {
     return new Response(JSON.stringify({ error: 'No autorizado. Inicia sesión como administrador.' }), {
       status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  if (requiredPermission && !hasPermission(user, requiredPermission)) {
+    return new Response(JSON.stringify({ error: 'Permisos insuficientes para realizar esta acción.' }), {
+      status: 403,
       headers: { 'Content-Type': 'application/json' },
     });
   }

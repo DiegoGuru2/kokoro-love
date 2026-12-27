@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import { isSafeMediaUrl } from './security';
+
+const safeImageUrlField = z
+  .string()
+  .min(1, 'Imagen requerida')
+  .max(600, 'URL demasiado larga')
+  .refine((v) => isSafeMediaUrl(v), 'La URL de imagen debe ser https://, /images/... o /api/media/...');
 
 export const loginSchema = z.object({
   email: z.string().email('Correo electrónico inválido'),
@@ -9,7 +16,7 @@ export const categorySchema = z.object({
   name: z.string().min(2, 'Nombre requerido').max(120),
   slug: z.string().min(2).max(140).optional(),
   description: z.string().max(1000).optional().nullable(),
-  imageUrl: z.string().max(500).optional().nullable(),
+  imageUrl: safeImageUrlField.optional().nullable().or(z.literal('')),
   displayOrder: z.coerce.number().int().min(0).default(0),
   isActive: z.boolean().default(true),
 });
@@ -24,8 +31,8 @@ export const productSchema = z.object({
   price: z.coerce.number().positive('El precio debe ser mayor a 0'),
   compareAtPrice: z.coerce.number().positive().nullable().optional(),
   costPrice: z.coerce.number().min(0).nullable().optional(),
-  imageUrl: z.string().min(1, 'Imagen requerida'),
-  galleryImages: z.array(z.string().min(1)).optional(),
+  imageUrl: safeImageUrlField,
+  galleryImages: z.array(safeImageUrlField).max(10).optional(),
   occasions: z.array(z.string()).default([]),
   customizable: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
@@ -131,6 +138,13 @@ export const updateUserSchema = z.object({
   password: z.string().min(6, 'Mínimo 6 caracteres').max(100).optional(),
   roleId: z.coerce.number().int().positive().nullable().optional(),
   isActive: z.boolean().optional(),
+});
+
+export const updateInventorySchema = z.object({
+  stockQuantity: z.coerce.number().int().min(0).max(100000).optional(),
+  lowStockThreshold: z.coerce.number().int().min(0).max(10000).optional(),
+  materialsNotes: z.string().max(320).optional().nullable(),
+  allowBackorder: z.boolean().optional(),
 });
 
 export function slugify(input: string): string {

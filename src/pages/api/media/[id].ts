@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { getDb, isDatabaseConfigured } from '../../../db';
 import { mediaAssets } from '../../../db/schema';
 import { requireAdmin, logAudit } from '../../../lib/auth';
+import { isSafeMediaUrl } from '../../../lib/security';
 
 export const GET: APIRoute = async ({ params }) => {
   if (!isDatabaseConfigured()) {
@@ -21,17 +22,23 @@ export const GET: APIRoute = async ({ params }) => {
     }
 
     if (asset.storageProvider === 'tidb' && asset.dataBase64) {
+      const allowedMimes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+      const safeMime = allowedMimes.has(asset.mimeType) ? asset.mimeType : 'image/jpeg';
       const buffer = Buffer.from(asset.dataBase64, 'base64');
       return new Response(buffer, {
         status: 200,
         headers: {
-          'Content-Type': asset.mimeType || 'image/jpeg',
+          'Content-Type': safeMime,
           'Content-Length': String(buffer.length),
           'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
         },
       });
     }
 
+    if (!isSafeMediaUrl(asset.url)) {
+      return new Response('Unsafe media URL', { status: 400 });
+    }
     return Response.redirect(asset.url, 302);
   } catch (err) {
     console.error('[api/media/[id] GET]', err);
@@ -40,7 +47,7 @@ export const GET: APIRoute = async ({ params }) => {
 };
 
 export const DELETE: APIRoute = async ({ params, cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'media');
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);

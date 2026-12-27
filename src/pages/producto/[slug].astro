@@ -5,15 +5,18 @@ import ProductCard from '../../components/ProductCard.astro';
 import { getProductBySlug, getProducts, getStoreSettings } from '../../lib/store';
 
 const slug = Astro.params.slug || '';
-const [settings, product, allProducts] = await Promise.all([
+const [settings, rawProduct, allProducts] = await Promise.all([
   getStoreSettings(),
   getProductBySlug(slug),
   getProducts(true),
 ]);
 
-if (!product) {
+if (!rawProduct) {
   return Astro.redirect('/catalogo');
 }
+
+// Strip internal costPrice before passing into client-side React island props
+const product = { ...rawProduct, costPrice: null };
 
 const related = allProducts
   .filter((p) => p.id !== product.id)

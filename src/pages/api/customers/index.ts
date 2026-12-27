@@ -5,7 +5,7 @@ import { customers } from '../../../db/schema';
 import { requireAdmin } from '../../../lib/auth';
 
 export const GET: APIRoute = async ({ cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'customers');
   if (auth instanceof Response) return auth;
 
   try {

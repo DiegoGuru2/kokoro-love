@@ -11,7 +11,7 @@ export default defineConfig({
   }),
   integrations: [react()],
   security: {
-    checkOrigin: false,
+    checkOrigin: true,
   },
   vite: {
     plugins: [/** @type {any} */ (tailwindcss())],

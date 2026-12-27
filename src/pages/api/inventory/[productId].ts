@@ -3,9 +3,10 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../../../db';
 import { inventory } from '../../../db/schema';
 import { requireAdmin, logAudit } from '../../../lib/auth';
+import { updateInventorySchema } from '../../../lib/validations';
 
 export const PATCH: APIRoute = async ({ params, request, cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'inventory');
   if (auth instanceof Response) return auth;
 
   const productId = Number(params.productId);
@@ -14,21 +15,21 @@ export const PATCH: APIRoute = async ({ params, request, cookies }) => {
   }
 
   try {
-    const body = (await request.json()) as {
-      stockQuantity?: number;
-      lowStockThreshold?: number;
-      materialsNotes?: string;
-      allowBackorder?: boolean;
-    };
+    const raw = await request.json();
+    const parsed = updateInventorySchema.safeParse(raw);
+    if (!parsed.success) {
+      return new Response(JSON.stringify({ error: parsed.error.issues[0]?.message || 'Datos inválidos' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    const body = parsed.data;
 
     const db = getDb();
     const existing = await db.select().from(inventory).where(eq(inventory.productId, productId)).limit(1);
 
-    const stockQuantity = Math.max(0, Math.floor(Number(body.stockQuantity ?? existing[0]?.stockQuantity ?? 0)));
-    const lowStockThreshold = Math.max(
-      0,
-      Math.floor(Number(body.lowStockThreshold ?? existing[0]?.lowStockThreshold ?? 5))
-    );
+    const stockQuantity = body.stockQuantity ?? existing[0]?.stockQuantity ?? 0;
+    const lowStockThreshold = body.lowStockThreshold ?? existing[0]?.lowStockThreshold ?? 5;
 
     if (existing.length > 0) {
       await db

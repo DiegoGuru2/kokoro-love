@@ -2,20 +2,46 @@ import type { APIRoute } from 'astro';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../db';
 import { settings } from '../../db/schema';
-import { requireAdmin, logAudit } from '../../lib/auth';
+import { getSessionUser, requireAdmin, logAudit } from '../../lib/auth';
 import { getStoreSettings } from '../../lib/store';
-import { SETTING_DEFINITIONS, type StoreSettings } from '../../lib/defaults';
+import { DEFAULT_SETTINGS, SETTING_DEFINITIONS, type StoreSettings } from '../../lib/defaults';
+import { sanitizeExternalLink, sanitizeHexColor, sanitizeMediaUrl } from '../../lib/security';
 
-export const GET: APIRoute = async () => {
+const COLOR_KEYS = new Set([
+  'color_bg',
+  'color_surface',
+  'color_blush',
+  'color_primary',
+  'color_wine',
+  'color_rosegold',
+  'color_ink',
+]);
+
+const MEDIA_URL_KEYS = new Set(['logo_url', 'hero_image']);
+const EXTERNAL_URL_KEYS = new Set(['instagram_url', 'tiktok_url']);
+const NUMERIC_KEYS = new Set(['delivery_fee_standard', 'free_delivery_threshold']);
+
+export const GET: APIRoute = async ({ cookies }) => {
   const data = await getStoreSettings();
-  return new Response(JSON.stringify(data), {
+  const admin = await getSessionUser(cookies);
+
+  // Strip internal CDN configuration from unauthenticated public responses
+  const safePayload = admin
+    ? data
+    : {
+        ...data,
+        cloudinary_cloud_name: '',
+        cloudinary_upload_preset: '',
+      };
+
+  return new Response(JSON.stringify(safePayload), {
     status: 200,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 };
 
 export const PUT: APIRoute = async ({ request, cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'settings');
   if (auth instanceof Response) return auth;
 
   try {
@@ -27,7 +53,24 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
     for (const [key, rawValue] of Object.entries(body)) {
       const def = defMap.get(key as keyof StoreSettings);
       if (!def || rawValue === undefined || rawValue === null) continue;
-      const value = String(rawValue);
+
+      let value = String(rawValue).trim().slice(0, 2000);
+      const fallback = DEFAULT_SETTINGS[key as keyof StoreSettings];
+
+      if (COLOR_KEYS.has(key)) {
+        value = sanitizeHexColor(value, fallback);
+      } else if (MEDIA_URL_KEYS.has(key)) {
+        value = sanitizeMediaUrl(value, fallback);
+      } else if (EXTERNAL_URL_KEYS.has(key)) {
+        value = value ? sanitizeExternalLink(value) : '';
+      } else if (NUMERIC_KEYS.has(key)) {
+        const num = Number(value);
+        value = Number.isFinite(num) && num >= 0 && num <= 10000 ? num.toFixed(2) : fallback;
+      } else if (key === 'promo_bar_active') {
+        value = value === 'true' ? 'true' : 'false';
+      } else if (key === 'whatsapp_number') {
+        value = value.replace(/[^\d+]/g, '').slice(0, 20);
+      }
 
       const existing = await db.select().from(settings).where(eq(settings.key, key)).limit(1);
       if (existing.length > 0) {

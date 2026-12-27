@@ -2,16 +2,27 @@ import type { APIRoute } from 'astro';
 import { eq } from 'drizzle-orm';
 import { getDb, isDatabaseConfigured } from '../../../db';
 import { promotions } from '../../../db/schema';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '../../../lib/security';
 
 export const POST: APIRoute = async ({ request }) => {
   if (!isDatabaseConfigured()) {
     return new Response(JSON.stringify({ valid: false, error: 'Servicio no disponible.' }), { status: 503 });
   }
 
+  const limit = checkRateLimit({
+    bucket: 'promo_validate',
+    key: getClientIp(request),
+    maxRequests: 25,
+    windowMs: 10 * 60 * 1000,
+  });
+  if (!limit.allowed) {
+    return rateLimitResponse(limit.retryAfterSec, 'Demasiadas consultas de cupones. Espera un momento.');
+  }
+
   try {
     const { code, subtotal } = (await request.json()) as { code?: string; subtotal?: number };
-    const cleanCode = String(code || '').trim().toUpperCase();
-    const orderSubtotal = Number(subtotal || 0);
+    const cleanCode = String(code || '').trim().toUpperCase().slice(0, 48);
+    const orderSubtotal = Math.max(0, Number(subtotal || 0));
 
     if (!cleanCode) {
       return new Response(JSON.stringify({ valid: false, error: 'Ingresa un código promocional.' }), {

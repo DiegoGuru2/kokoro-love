@@ -247,7 +247,7 @@ export function AdminInventoryTab({
         <Boxes className="h-5 w-5 text-kokoro-primary" />
         <h3 className="font-display text-2xl font-bold">Control de Existencias y Materiales</h3>
       </div>
-      <table className="w-full text-left text-sm">
+      <table className="w-full min-w-[660px] text-left text-sm">
         <thead className="border-b border-kokoro-soft bg-kokoro-surface/70 text-[11px] font-bold uppercase tracking-wider text-kokoro-wine">
           <tr>
             <th className="px-5 py-3.5">Producto</th>
@@ -531,7 +531,7 @@ export function AdminCustomersTab({ customers }: { customers: CustomerRow[] }) {
         <Users className="h-5 w-5 text-kokoro-primary" />
         <h3 className="font-display text-2xl font-bold">Directorio de Clientes ({customers.length})</h3>
       </div>
-      <table className="w-full text-left text-sm">
+      <table className="w-full min-w-[660px] text-left text-sm">
         <thead className="border-b border-kokoro-soft bg-kokoro-surface/70 text-[11px] font-bold uppercase tracking-wider text-kokoro-wine">
           <tr>
             <th className="px-5 py-3.5">Cliente</th>

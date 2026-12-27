@@ -3,11 +3,14 @@ import MainLayout from '../layouts/MainLayout.astro';
 import CatalogExplorer from '../components/CatalogExplorer';
 import { getCategories, getProducts, getStoreSettings } from '../lib/store';
 
-const [settings, categories, products] = await Promise.all([
+const [settings, categories, rawProducts] = await Promise.all([
   getStoreSettings(),
   getCategories(true),
   getProducts(true),
 ]);
+
+// Strip internal costPrice before serializing into client-side React island props
+const products = rawProducts.map((p) => ({ ...p, costPrice: null }));
 
 const initialCategory = Astro.url.searchParams.get('categoria') || '';
 const initialOccasion = Astro.url.searchParams.get('ocasion') || '';

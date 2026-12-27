@@ -3,6 +3,8 @@ import '../../styles/global.css';
 import AdminApp from '../../components/admin/AdminApp';
 import { getSessionUser } from '../../lib/auth';
 import { getAdminDashboardData, getStoreSettings } from '../../lib/store';
+import { DEFAULT_SETTINGS } from '../../lib/defaults';
+import { sanitizeHexColor, sanitizeMediaUrl } from '../../lib/security';
 
 const user = await getSessionUser(Astro.cookies);
 if (!user) {
@@ -14,15 +16,16 @@ const [dashboard, settings] = await Promise.all([
   getStoreSettings(),
 ]);
 
+const safeLogo = sanitizeMediaUrl(settings.logo_url, DEFAULT_SETTINGS.logo_url);
 const themeVars = `
   :root {
-    --kokoro-bg: ${settings.color_bg};
-    --kokoro-surface: ${settings.color_surface};
-    --kokoro-blush: ${settings.color_blush};
-    --kokoro-primary: ${settings.color_primary};
-    --kokoro-wine: ${settings.color_wine};
-    --kokoro-rosegold: ${settings.color_rosegold};
-    --kokoro-ink: ${settings.color_ink};
+    --kokoro-bg: ${sanitizeHexColor(settings.color_bg, DEFAULT_SETTINGS.color_bg)};
+    --kokoro-surface: ${sanitizeHexColor(settings.color_surface, DEFAULT_SETTINGS.color_surface)};
+    --kokoro-blush: ${sanitizeHexColor(settings.color_blush, DEFAULT_SETTINGS.color_blush)};
+    --kokoro-primary: ${sanitizeHexColor(settings.color_primary, DEFAULT_SETTINGS.color_primary)};
+    --kokoro-wine: ${sanitizeHexColor(settings.color_wine, DEFAULT_SETTINGS.color_wine)};
+    --kokoro-rosegold: ${sanitizeHexColor(settings.color_rosegold, DEFAULT_SETTINGS.color_rosegold)};
+    --kokoro-ink: ${sanitizeHexColor(settings.color_ink, DEFAULT_SETTINGS.color_ink)};
   }
 `;
 ---
@@ -33,7 +36,7 @@ const themeVars = `
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Panel Administrativo | {settings.brand_name}</title>
-    <link rel="icon" type="image/png" href={settings.logo_url} />
+    <link rel="icon" type="image/png" href={safeLogo} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

@@ -1,12 +1,13 @@
 import type { APIRoute } from 'astro';
 import { getDb } from '../../../db';
 import { promotions } from '../../../db/schema';
-import { requireAdmin, logAudit } from '../../../lib/auth';
+import { getSessionUser, requireAdmin, logAudit } from '../../../lib/auth';
 import { getPromotions } from '../../../lib/store';
 import { promotionSchema } from '../../../lib/validations';
 
-export const GET: APIRoute = async ({ url }) => {
-  const all = url.searchParams.get('all') === 'true';
+export const GET: APIRoute = async ({ url, cookies }) => {
+  const admin = await getSessionUser(cookies);
+  const all = url.searchParams.get('all') === 'true' && Boolean(admin);
   const list = await getPromotions(!all);
   return new Response(JSON.stringify(list), {
     status: 200,
@@ -15,7 +16,7 @@ export const GET: APIRoute = async ({ url }) => {
 };
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-  const auth = await requireAdmin(cookies);
+  const auth = await requireAdmin(cookies, 'promotions');
   if (auth instanceof Response) return auth;
 
   try {
