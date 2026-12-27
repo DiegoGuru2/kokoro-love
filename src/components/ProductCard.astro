@@ -1,0 +1,79 @@
+---
+import type { ProductWithDetails } from '../lib/store';
+
+interface Props {
+  product: ProductWithDetails;
+}
+
+const { product } = Astro.props;
+const discountPct =
+  product.compareAtPrice && product.compareAtPrice > product.price
+    ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
+    : null;
+---
+
+<article class="group flex flex-col overflow-hidden rounded-3xl border border-kokoro-soft bg-white shadow-kokoro-sm transition duration-300 hover:-translate-y-1 hover:shadow-kokoro">
+  <a href={`/producto/${product.slug}`} class="relative aspect-square overflow-hidden bg-kokoro-surface">
+    <img
+      src={product.imageUrl}
+      alt={product.name}
+      loading="lazy"
+      class="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-105"
+    />
+    <div class="absolute left-3.5 top-3.5 flex flex-wrap gap-1.5">
+      {product.isBestseller && (
+        <span class="rounded-full bg-kokoro-wine/90 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
+          Más vendido
+        </span>
+      )}
+      {discountPct && (
+        <span class="rounded-full bg-kokoro-primary px-2.5 py-1 text-[11px] font-semibold text-white">
+          -{discountPct}%
+        </span>
+      )}
+      {product.stockQuantity <= 0 && !product.allowBackorder && (
+        <span class="rounded-full bg-neutral-800/85 px-2.5 py-1 text-[11px] font-semibold text-white">
+          Agotado
+        </span>
+      )}
+    </div>
+    {product.customizable && (
+      <span class="absolute bottom-3 right-3 rounded-full bg-white/92 px-3 py-1 text-[11px] font-semibold text-kokoro-wine shadow-sm backdrop-blur-xs">
+        ✦ Personalizable
+      </span>
+    )}
+  </a>
+
+  <div class="flex flex-1 flex-col p-5">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-kokoro-rosegold">
+      {product.categoryName}
+    </p>
+    <a href={`/producto/${product.slug}`} class="mt-1">
+      <h3 class="font-display text-xl font-bold text-kokoro-wine group-hover:text-kokoro-primary transition leading-snug">
+        {product.name}
+      </h3>
+    </a>
+    <p class="mt-1.5 text-xs text-kokoro-ink/70 line-clamp-2 flex-1">
+      {product.shortDescription}
+    </p>
+
+    <div class="mt-4 flex items-center justify-between pt-3 border-t border-kokoro-soft">
+      <div class="flex items-baseline gap-2">
+        <span class="font-display text-2xl font-bold text-kokoro-wine">
+          ${product.price.toFixed(2)}
+        </span>
+        {product.compareAtPrice && product.compareAtPrice > product.price && (
+          <span class="text-xs text-kokoro-ink/45 line-through">
+            ${product.compareAtPrice.toFixed(2)}
+          </span>
+        )}
+      </div>
+      <a
+        href={`/producto/${product.slug}`}
+        class="btn-kokoro-primary rounded-full px-4 py-2 text-xs font-semibold"
+      >
+        Personalizar
+      </a>
+    </div>
+  </div>
+</article>

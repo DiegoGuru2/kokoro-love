@@ -1,0 +1,66 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+import ProductCustomizer from '../../components/ProductCustomizer';
+import ProductCard from '../../components/ProductCard.astro';
+import { getProductBySlug, getProducts, getStoreSettings } from '../../lib/store';
+
+const slug = Astro.params.slug || '';
+const [settings, product, allProducts] = await Promise.all([
+  getStoreSettings(),
+  getProductBySlug(slug),
+  getProducts(true),
+]);
+
+if (!product) {
+  return Astro.redirect('/catalogo');
+}
+
+const related = allProducts
+  .filter((p) => p.id !== product.id)
+  .sort((a, b) => Number(b.categoryId === product.categoryId) - Number(a.categoryId === product.categoryId))
+  .slice(0, 3);
+---
+
+<MainLayout title={product.name} description={product.shortDescription} settings={settings}>
+  <section class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <!-- Breadcrumbs -->
+    <nav class="mb-6 flex flex-wrap items-center gap-2 text-xs text-kokoro-ink/60" aria-label="Ruta de navegación">
+      <a href="/" class="hover:text-kokoro-wine">Inicio</a>
+      <span>/</span>
+      <a href="/catalogo" class="hover:text-kokoro-wine">Catálogo</a>
+      <span>/</span>
+      <a href={`/catalogo?categoria=${product.categorySlug}`} class="hover:text-kokoro-wine">
+        {product.categoryName}
+      </a>
+      <span>/</span>
+      <span class="font-semibold text-kokoro-wine">{product.name}</span>
+    </nav>
+
+    <ProductCustomizer
+      client:load
+      product={product}
+      whatsappNumber={settings.whatsapp_number}
+      brandMotto={settings.brand_motto}
+    />
+
+    {related.length > 0 && (
+      <div class="mt-20">
+        <div class="rose-gold-divider mb-10"></div>
+        <div class="flex items-end justify-between mb-6">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-[0.22em] text-kokoro-rosegold">También te encantarán</p>
+            <h2 class="mt-1 font-display text-3xl font-bold text-kokoro-wine">Más detalles del corazón</h2>
+          </div>
+          <a href="/catalogo" class="text-xs font-semibold text-kokoro-primary hover:underline">
+            Ver todos →
+          </a>
+        </div>
+        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {related.map((item) => (
+            <ProductCard product={item} />
+          ))}
+        </div>
+      </div>
+    )}
+  </section>
+</MainLayout>

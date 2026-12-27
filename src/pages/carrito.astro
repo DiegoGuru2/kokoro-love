@@ -1,0 +1,31 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import CheckoutCart from '../components/CheckoutCart';
+import { getPromotions, getStoreSettings } from '../lib/store';
+
+const [settings, promotions] = await Promise.all([
+  getStoreSettings(),
+  getPromotions(true),
+]);
+---
+
+<MainLayout title="Carrito y Pedido" settings={settings}>
+  <section class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div class="mb-8 text-center max-w-2xl mx-auto">
+      <p class="text-xs font-bold uppercase tracking-[0.24em] text-kokoro-rosegold">Paso Final</p>
+      <h1 class="mt-1 font-display text-4xl sm:text-5xl font-bold text-kokoro-wine">
+        Tu Bolsa y Confirmación de Pedido
+      </h1>
+      <p class="mt-2 text-sm text-kokoro-ink/75">
+        Revisa tus personalizaciones, aplica un cupón si tienes uno y confirma tu entrega en Guayaquil.
+      </p>
+    </div>
+
+    <CheckoutCart
+      client:load
+      deliveryFeeStandard={Number(settings.delivery_fee_standard || 4.5)}
+      freeDeliveryThreshold={Number(settings.free_delivery_threshold || 65)}
+      activePromotions={promotions}
+    />
+  </section>
+</MainLayout>

@@ -1,0 +1,44 @@
+---
+import '../../styles/global.css';
+import AdminLoginForm from '../../components/admin/AdminLoginForm';
+import { getSessionUser } from '../../lib/auth';
+import { getStoreSettings } from '../../lib/store';
+
+const user = await getSessionUser(Astro.cookies);
+if (user) {
+  return Astro.redirect('/admin');
+}
+
+const settings = await getStoreSettings();
+const themeVars = `
+  :root {
+    --kokoro-bg: ${settings.color_bg};
+    --kokoro-surface: ${settings.color_surface};
+    --kokoro-blush: ${settings.color_blush};
+    --kokoro-primary: ${settings.color_primary};
+    --kokoro-wine: ${settings.color_wine};
+    --kokoro-rosegold: ${settings.color_rosegold};
+    --kokoro-ink: ${settings.color_ink};
+  }
+`;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Iniciar Sesión Admin | {settings.brand_name}</title>
+    <link rel="icon" type="image/png" href={settings.logo_url} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style set:html={themeVars}></style>
+  </head>
+  <body class="min-h-screen flex items-center justify-center bg-gradient-to-br from-kokoro-bg via-kokoro-surface to-kokoro-blush/35 p-4">
+    <AdminLoginForm client:load brandName={settings.brand_name} logoUrl={settings.logo_url} />
+  </body>
+</html>

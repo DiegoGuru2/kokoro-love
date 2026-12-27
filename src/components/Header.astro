@@ -1,0 +1,124 @@
+---
+import CartBadgeButton from './CartBadgeButton';
+import type { StoreSettings } from '../lib/defaults';
+
+interface Props {
+  settings: StoreSettings;
+  currentPath: string;
+}
+
+const { settings, currentPath } = Astro.props;
+
+const navLinks = [
+  { href: '/', label: 'Inicio' },
+  { href: '/catalogo', label: 'Catálogo' },
+  { href: '/catalogo?destacados=true', label: 'Más Vendidos' },
+  { href: '/nosotros', label: 'Nosotros' },
+  { href: '/contacto', label: 'Contacto' },
+];
+---
+
+<header class="sticky top-0 z-40 border-b border-kokoro-soft bg-kokoro-bg/92 backdrop-blur-md">
+  {settings.promo_bar_active === 'true' && settings.promo_bar_text && (
+    <div
+      class="px-4 py-2 text-center text-xs font-medium text-white tracking-wide"
+      style="background: linear-gradient(90deg, var(--kokoro-wine), var(--kokoro-primary), var(--kokoro-wine));"
+    >
+      <p class="mx-auto max-w-5xl">{settings.promo_bar_text}</p>
+    </div>
+  )}
+
+  <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+    <!-- Logo -->
+    <a href="/" class="flex items-center gap-3 group shrink-0">
+      <div class="relative h-12 w-12 overflow-hidden rounded-full border border-kokoro-soft bg-white p-0.5 shadow-sm transition-transform duration-300 group-hover:scale-105">
+        <img
+          src={settings.logo_url}
+          alt={settings.brand_name}
+          class="h-full w-full rounded-full object-cover"
+        />
+      </div>
+      <div class="leading-tight">
+        <span class="block font-display text-2xl font-bold tracking-tight text-kokoro-wine">
+          {settings.brand_name}
+        </span>
+        <span class="block text-[10px] font-semibold uppercase tracking-[0.22em] text-kokoro-rosegold">
+          {settings.brand_motto}
+        </span>
+      </div>
+    </a>
+
+    <!-- Desktop Nav -->
+    <nav class="hidden md:flex items-center gap-7" aria-label="Navegación principal">
+      {navLinks.map((link) => {
+        const isActive =
+          link.href === '/'
+            ? currentPath === '/'
+            : currentPath.startsWith(link.href.split('?')[0]);
+        return (
+          <a
+            href={link.href}
+            class:list={[
+              'text-sm font-medium transition-colors relative py-1',
+              isActive
+                ? 'text-kokoro-wine font-semibold after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-kokoro-primary'
+                : 'text-kokoro-ink/75 hover:text-kokoro-wine',
+            ]}
+          >
+            {link.label}
+          </a>
+        );
+      })}
+    </nav>
+
+    <!-- Actions -->
+    <div class="flex items-center gap-2.5">
+      <a
+        href="/admin"
+        class="hidden lg:inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium text-kokoro-ink/60 hover:bg-kokoro-surface hover:text-kokoro-wine transition"
+        title="Panel Administrativo"
+      >
+        Panel Admin
+      </a>
+      <CartBadgeButton client:load />
+
+      <!-- Mobile menu toggle -->
+      <button
+        id="mobile-menu-btn"
+        type="button"
+        aria-label="Abrir menú"
+        class="inline-flex md:hidden items-center justify-center rounded-full border border-kokoro-soft bg-white p-2 text-kokoro-wine"
+      >
+        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Nav Dropdown -->
+  <div id="mobile-menu" class="hidden md:hidden border-t border-kokoro-soft bg-white/98 px-6 py-4 space-y-2">
+    {navLinks.map((link) => (
+      <a
+        href={link.href}
+        class="block rounded-xl px-3 py-2.5 text-sm font-medium text-kokoro-wine hover:bg-kokoro-surface transition"
+      >
+        {link.label}
+      </a>
+    ))}
+    <div class="pt-2 border-t border-kokoro-soft flex items-center justify-between">
+      <a href="/carrito" class="text-sm font-semibold text-kokoro-primary">Ir al Carrito →</a>
+      <a href="/admin" class="text-xs font-medium text-kokoro-ink/60">Panel Admin</a>
+    </div>
+  </div>
+</header>
+
+<script is:inline>
+  const btn = document.getElementById('mobile-menu-btn');
+  const menu = document.getElementById('mobile-menu');
+  if (btn && menu) {
+    btn.addEventListener('click', () => {
+      menu.classList.toggle('hidden');
+    });
+  }
+</script>

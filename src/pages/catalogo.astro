@@ -1,0 +1,40 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import CatalogExplorer from '../components/CatalogExplorer';
+import { getCategories, getProducts, getStoreSettings } from '../lib/store';
+
+const [settings, categories, products] = await Promise.all([
+  getStoreSettings(),
+  getCategories(true),
+  getProducts(true),
+]);
+
+const initialCategory = Astro.url.searchParams.get('categoria') || '';
+const initialOccasion = Astro.url.searchParams.get('ocasion') || '';
+const initialOnlyFeatured = Astro.url.searchParams.get('destacados') === 'true';
+---
+
+<MainLayout title="Catálogo de Regalos" settings={settings}>
+  <section class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div class="mb-8 text-center max-w-2xl mx-auto">
+      <p class="text-xs font-bold uppercase tracking-[0.25em] text-kokoro-rosegold">
+        Boutique Online · {settings.city}
+      </p>
+      <h1 class="mt-2 font-display text-4xl sm:text-5xl font-bold text-kokoro-wine">
+        Catálogo de Detalles Personalizados
+      </h1>
+      <p class="mt-3 text-sm sm:text-base text-kokoro-ink/75">
+        {settings.brand_dicho} Elige tu arreglo favorito y personalízalo con nombre, tarjeta dedicatoria y color de lazo.
+      </p>
+    </div>
+
+    <CatalogExplorer
+      client:load
+      products={products}
+      categories={categories}
+      initialCategory={initialCategory}
+      initialOccasion={initialOccasion}
+      initialOnlyFeatured={initialOnlyFeatured}
+    />
+  </section>
+</MainLayout>

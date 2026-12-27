@@ -1,0 +1,98 @@
+---
+import type { StoreSettings } from '../lib/defaults';
+import type { CategoryItem } from '../lib/store';
+
+interface Props {
+  settings: StoreSettings;
+  categories?: CategoryItem[];
+}
+
+const { settings, categories = [] } = Astro.props;
+const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
+---
+
+<footer class="mt-20 border-t border-kokoro-soft bg-kokoro-surface/80 text-kokoro-ink">
+  <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+    <div class="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
+      <!-- Brand -->
+      <div class="space-y-4">
+        <a href="/" class="flex items-center gap-3">
+          <img
+            src={settings.logo_url}
+            alt={settings.brand_name}
+            class="h-14 w-14 rounded-full border border-kokoro-soft bg-white object-cover p-0.5 shadow-sm"
+          />
+          <div>
+            <p class="font-display text-2xl font-bold text-kokoro-wine leading-none">{settings.brand_name}</p>
+            <p class="text-[11px] uppercase tracking-[0.2em] text-kokoro-rosegold mt-1">{settings.brand_subtitle}</p>
+          </div>
+        </a>
+        <p class="font-script text-2xl text-kokoro-primary">“{settings.brand_motto}”</p>
+        <p class="text-sm text-kokoro-ink/75 leading-relaxed">
+          {settings.brand_dicho}
+        </p>
+      </div>
+
+      <!-- Categories -->
+      <div>
+        <h3 class="font-display text-lg font-bold text-kokoro-wine mb-4">Colecciones</h3>
+        <ul class="space-y-2.5 text-sm text-kokoro-ink/75">
+          <li>
+            <a href="/catalogo" class="hover:text-kokoro-primary transition">Ver todo el catálogo</a>
+          </li>
+          {categories.slice(0, 5).map((cat) => (
+            <li>
+              <a href={`/catalogo?categoria=${cat.slug}`} class="hover:text-kokoro-primary transition">
+                {cat.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <!-- Quick Links -->
+      <div>
+        <h3 class="font-display text-lg font-bold text-kokoro-wine mb-4">Boutique</h3>
+        <ul class="space-y-2.5 text-sm text-kokoro-ink/75">
+          <li><a href="/nosotros" class="hover:text-kokoro-primary transition">Nuestra Historia (Kokoro)</a></li>
+          <li><a href="/carrito" class="hover:text-kokoro-primary transition">Mi Bolsa & Pedidos</a></li>
+          <li><a href="/contacto" class="hover:text-kokoro-primary transition">Contacto & Cobertura</a></li>
+          <li><a href="/admin" class="hover:text-kokoro-primary transition">Acceso Administrativo</a></li>
+        </ul>
+      </div>
+
+      <!-- Contact & Hours -->
+      <div class="space-y-3">
+        <h3 class="font-display text-lg font-bold text-kokoro-wine mb-4">Atención en {settings.city}</h3>
+        <p class="text-sm text-kokoro-ink/75">{settings.address}</p>
+        <p class="text-xs text-kokoro-ink/70">{settings.business_hours}</p>
+        <div class="pt-2 space-y-1.5 text-sm">
+          <p>
+            <span class="font-semibold text-kokoro-wine">WhatsApp:</span>{' '}
+            <a
+              href={`https://wa.me/${waClean}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-kokoro-primary hover:underline"
+            >
+              {settings.contact_phone}
+            </a>
+          </p>
+          <p>
+            <span class="font-semibold text-kokoro-wine">Correo:</span>{' '}
+            <a href={`mailto:${settings.contact_email}`} class="hover:text-kokoro-primary">
+              {settings.contact_email}
+            </a>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="rose-gold-divider my-8"></div>
+
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-kokoro-ink/60">
+      <p>© {new Date().getFullYear()} {settings.brand_name} · Todos los derechos reservados · Guayaquil, Ecuador.</p>
+      <p class="italic text-kokoro-wine/75">Hecho con amor desde el corazón (心)</p>
+    </div>
+  </div>
+</footer>

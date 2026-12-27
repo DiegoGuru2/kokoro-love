@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --kokoro-bg: #FFFBF9;
+    --kokoro-surface: #FAF2F0;
+    --kokoro-blush: #F6CFD6;
+    --kokoro-primary: #C23B5A;
+    --kokoro-wine: #6E162B;
+    --kokoro-rosegold: #BA7A61;
+    --kokoro-ink: #3C1520;
+    --font-serif: 'Cormorant Garamond', Georgia, serif;
+    --font-script: 'Great Vibes', cursive;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--kokoro-bg);
+    color: var(--kokoro-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--kokoro-bg);
+    color: var(--kokoro-ink);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+  }
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}
+
+.font-script {
+  font-family: var(--font-script);
+}
+
+.font-sans-ui {
+  font-family: var(--font-sans);
+}
+
+/* Brand theme semantic helpers powered by live TiDB CMS CSS variables */
+.bg-kokoro-bg { background-color: var(--kokoro-bg); }
+.bg-kokoro-surface { background-color: var(--kokoro-surface); }
+.bg-kokoro-blush { background-color: var(--kokoro-blush); }
+.bg-kokoro-primary { background-color: var(--kokoro-primary); }
+.bg-kokoro-wine { background-color: var(--kokoro-wine); }
+.bg-kokoro-rosegold { background-color: var(--kokoro-rosegold); }
+
+.text-kokoro-ink { color: var(--kokoro-ink); }
+.text-kokoro-primary { color: var(--kokoro-primary); }
+.text-kokoro-wine { color: var(--kokoro-wine); }
+.text-kokoro-rosegold { color: var(--kokoro-rosegold); }
+
+.border-kokoro-soft {
+  border-color: color-mix(in srgb, var(--kokoro-rosegold) 24%, transparent);
+}
+
+.shadow-kokoro {
+  box-shadow: 0 18px 45px -18px rgba(110, 22, 43, 0.16);
+}
+
+.shadow-kokoro-sm {
+  box-shadow: 0 8px 24px -12px rgba(110, 22, 43, 0.12);
+}
+
+.btn-kokoro-primary {
+  background: linear-gradient(135deg, var(--kokoro-wine) 0%, var(--kokoro-primary) 100%);
+  color: #fff;
+  transition: transform 200ms ease, box-shadow 200ms ease, filter 200ms ease;
+}
+
+.btn-kokoro-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -10px rgba(194, 59, 90, 0.48);
+  filter: brightness(1.04);
+}
+
+.btn-kokoro-outline {
+  border: 1.5px solid color-mix(in srgb, var(--kokoro-wine) 35%, transparent);
+  color: var(--kokoro-wine);
+  background: rgba(255, 251, 249, 0.85);
+  transition: all 200ms ease;
+}
+
+.btn-kokoro-outline:hover {
+  border-color: var(--kokoro-wine);
+  background: var(--kokoro-surface);
+}
+
+.rose-gold-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--kokoro-rosegold), transparent);
+  opacity: 0.45;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(3deg); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 6s ease-in-out infinite;
+}

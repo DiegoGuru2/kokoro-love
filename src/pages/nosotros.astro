@@ -1,0 +1,66 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import { getStoreSettings } from '../lib/store';
+
+const settings = await getStoreSettings();
+---
+
+<MainLayout title="Nuestra Historia" settings={settings}>
+  <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 space-y-14">
+    <div class="grid gap-10 lg:grid-cols-12 items-center">
+      <div class="lg:col-span-6 space-y-5">
+        <p class="text-xs font-bold uppercase tracking-[0.25em] text-kokoro-rosegold">Nuestra Esencia</p>
+        <h1 class="font-display text-4xl sm:text-5xl font-bold text-kokoro-wine leading-tight">
+          ¿Qué significa <span class="italic text-kokoro-primary">{settings.brand_name}</span>?
+        </h1>
+        <p class="font-script text-3xl text-kokoro-primary">“{settings.brand_motto}”</p>
+        <p class="text-base leading-relaxed text-kokoro-ink/80">
+          {settings.brand_story}
+        </p>
+        <blockquote class="rounded-2xl border-l-4 border-kokoro-primary bg-kokoro-surface/90 p-5 font-display text-xl italic text-kokoro-wine">
+          “{settings.brand_dicho}”
+        </blockquote>
+      </div>
+
+      <div class="lg:col-span-6 flex justify-center">
+        <div class="relative max-w-md rounded-[2.5rem] border border-kokoro-soft bg-white p-6 shadow-kokoro">
+          <img
+            src={settings.logo_url}
+            alt={settings.brand_name}
+            class="w-full rounded-[2rem] object-contain"
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="rose-gold-divider"></div>
+
+    <div class="grid gap-6 md:grid-cols-3">
+      {[
+        {
+          title: 'Rosas Ecuatorianas AAA',
+          desc: 'Seleccionamos flores frescas cada mañana para asegurar pétalos vibrantes, aroma delicado y máxima duración.',
+          img: '/images/cat-flores.jpg',
+        },
+        {
+          title: 'Madera Grabada con Historia',
+          desc: 'Cada cofre y portarretrato se personaliza con nombres, fechas o dedicatorias que perduran toda la vida.',
+          img: '/images/cat-madera.jpg',
+        },
+        {
+          title: 'Cacao Fino & Repostería',
+          desc: 'Trufas belgas, chocolate ruby, macarons y desayunos artesanales preparados el mismo día de tu entrega.',
+          img: '/images/cat-chocolates.jpg',
+        },
+      ].map((pillar) => (
+        <article class="overflow-hidden rounded-3xl border border-kokoro-soft bg-white shadow-kokoro-sm">
+          <img src={pillar.img} alt={pillar.title} class="aspect-[4/3] w-full object-cover" loading="lazy" />
+          <div class="p-6">
+            <h2 class="font-display text-2xl font-bold text-kokoro-wine">{pillar.title}</h2>
+            <p class="mt-2 text-sm text-kokoro-ink/75 leading-relaxed">{pillar.desc}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+</MainLayout>

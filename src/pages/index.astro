@@ -1,0 +1,331 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+import ProductCard from '../components/ProductCard.astro';
+import { getCategories, getProducts, getPromotions, getStoreSettings } from '../lib/store';
+import { OCCASIONS } from '../lib/defaults';
+
+const [settings, categories, products, promotions] = await Promise.all([
+  getStoreSettings(),
+  getCategories(true),
+  getProducts(true),
+  getPromotions(true),
+]);
+
+const featuredProducts = products.filter((p) => p.isFeatured || p.isBestseller).slice(0, 6);
+const displayProducts = featuredProducts.length > 0 ? featuredProducts : products.slice(0, 6);
+const firstPromo = promotions[0] || null;
+const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
+---
+
+<MainLayout settings={settings}>
+  <!-- HERO SECTION -->
+  <section class="relative overflow-hidden">
+    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+      <div class="relative overflow-hidden rounded-[2.5rem] border border-kokoro-soft bg-white shadow-kokoro">
+        <div class="grid lg:grid-cols-12 items-center">
+          <!-- Left Copy -->
+          <div class="relative z-10 p-8 sm:p-12 lg:col-span-6 lg:p-14 space-y-6 bg-gradient-to-br from-kokoro-bg via-white to-kokoro-surface/70">
+            <div class="inline-flex items-center gap-2 rounded-full border border-kokoro-soft bg-white/90 px-4 py-1.5 text-xs font-semibold text-kokoro-wine shadow-sm">
+              <span class="h-2 w-2 rounded-full bg-kokoro-primary"></span>
+              {settings.hero_badge}
+            </div>
+
+            <div class="space-y-2">
+              <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.05] text-kokoro-wine">
+                {settings.hero_title}
+                <span class="block italic text-kokoro-primary mt-1">{settings.hero_highlight}</span>
+              </h1>
+            </div>
+
+            <p class="text-sm sm:text-base leading-relaxed text-kokoro-ink/80 max-w-xl">
+              {settings.hero_subtitle}
+            </p>
+
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              <a
+                href="/catalogo"
+                class="btn-kokoro-primary inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold shadow-md"
+              >
+                {settings.hero_cta_primary}
+                <span aria-hidden="true">→</span>
+              </a>
+              <a
+                href="/catalogo?categoria=combos-especiales"
+                class="btn-kokoro-outline inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold"
+              >
+                {settings.hero_cta_secondary}
+              </a>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 pt-5 border-t border-kokoro-soft text-center sm:text-left">
+              <div>
+                <p class="font-display text-2xl font-bold text-kokoro-wine">100%</p>
+                <p class="text-[11px] text-kokoro-ink/65">Personalizable</p>
+              </div>
+              <div>
+                <p class="font-display text-2xl font-bold text-kokoro-wine">Mismo día</p>
+                <p class="text-[11px] text-kokoro-ink/65">Envíos Guayaquil</p>
+              </div>
+              <div>
+                <p class="font-display text-2xl font-bold text-kokoro-wine">Rosas AAA</p>
+                <p class="text-[11px] text-kokoro-ink/65">Cacao & Madera</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Editorial Photography -->
+          <div class="relative lg:col-span-6 h-full min-h-[340px] sm:min-h-[440px] lg:min-h-[560px]">
+            <img
+              src={settings.hero_image}
+              alt={`${settings.brand_name} — Arreglos florales y detalles personalizados`}
+              class="h-full w-full object-cover object-center"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#3c1520]/45 via-transparent to-transparent lg:bg-gradient-to-r lg:from-white/30 lg:via-transparent lg:to-transparent"></div>
+
+            <!-- Floating Brand Seal -->
+            <div class="absolute bottom-5 left-5 right-5 sm:left-auto sm:right-6 sm:max-w-xs rounded-2xl border border-white/50 bg-white/90 p-4 backdrop-blur-md shadow-lg">
+              <div class="flex items-center gap-3">
+                <img
+                  src={settings.logo_url}
+                  alt={settings.brand_name}
+                  class="h-12 w-12 rounded-full border border-kokoro-soft object-cover bg-white"
+                />
+                <div>
+                  <p class="font-script text-xl text-kokoro-primary leading-none">{settings.brand_motto} ♡</p>
+                  <p class="mt-1 text-[11px] font-medium text-kokoro-ink/75">
+                    Cada pedido incluye tarjeta caligráfica y foto previa por WhatsApp.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIGNATURE MOTTO / DICHO BAND -->
+  <section class="mx-auto max-w-5xl px-4 py-8 text-center sm:px-6">
+    <div class="rose-gold-divider mb-7"></div>
+    <p class="text-xs font-bold uppercase tracking-[0.3em] text-kokoro-rosegold">
+      Kokoro (心) · Corazón & Sentimiento
+    </p>
+    <blockquote class="mt-3 font-display text-2xl sm:text-4xl italic font-semibold text-kokoro-wine leading-snug">
+      “{settings.brand_dicho}”
+    </blockquote>
+    <p class="mt-2 font-script text-3xl text-kokoro-primary">{settings.brand_motto}</p>
+    <div class="rose-gold-divider mt-7"></div>
+  </section>
+
+  <!-- CATEGORIES SHOWCASE -->
+  <section class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-[0.22em] text-kokoro-rosegold">Nuestras Colecciones</p>
+        <h2 class="mt-1 font-display text-3xl sm:text-4xl font-bold text-kokoro-wine">
+          Explora por categoría de regalo
+        </h2>
+      </div>
+      <a href="/catalogo" class="text-sm font-semibold text-kokoro-primary hover:text-kokoro-wine transition">
+        Ver todo el catálogo →
+      </a>
+    </div>
+
+    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
+      {categories.map((cat) => (
+        <a
+          href={`/catalogo?categoria=${cat.slug}`}
+          class="group relative overflow-hidden rounded-3xl border border-kokoro-soft bg-white shadow-kokoro-sm transition duration-300 hover:-translate-y-1 hover:shadow-kokoro"
+        >
+          <div class="aspect-[4/5] overflow-hidden bg-kokoro-surface">
+            <img
+              src={cat.imageUrl}
+              alt={cat.name}
+              loading="lazy"
+              class="h-full w-full object-cover transition duration-500 group-hover:scale-108"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#3c1520]/80 via-[#3c1520]/15 to-transparent"></div>
+          </div>
+          <div class="absolute inset-x-0 bottom-0 p-4 text-white">
+            <p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-kokoro-blush">
+              {cat.productCount} {cat.productCount === 1 ? 'detalle' : 'detalles'}
+            </p>
+            <h3 class="font-display text-xl font-bold leading-tight mt-0.5">{cat.name}</h3>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <!-- FEATURED PRODUCTS -->
+  <section class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-[0.22em] text-kokoro-rosegold">Favoritos en Guayaquil</p>
+        <h2 class="mt-1 font-display text-3xl sm:text-4xl font-bold text-kokoro-wine">
+          Detalles destacados y más vendidos
+        </h2>
+      </div>
+      <a
+        href="/catalogo"
+        class="btn-kokoro-outline inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold"
+      >
+        Explorar catálogo completo →
+      </a>
+    </div>
+
+    {displayProducts.length > 0 ? (
+      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {displayProducts.map((product) => (
+          <ProductCard product={product} />
+        ))}
+      </div>
+    ) : (
+      <div class="rounded-3xl border border-kokoro-soft bg-white p-10 text-center">
+        <p class="font-display text-2xl text-kokoro-wine">Preparando nuestra vitrina boutique...</p>
+        <p class="mt-2 text-sm text-kokoro-ink/70">
+          Conecta TiDB Cloud y ejecuta el seed inicial para visualizar el catálogo completo.
+        </p>
+      </div>
+    )}
+  </section>
+
+  <!-- OCCASIONS STRIP -->
+  <section class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div class="rounded-[2.25rem] border border-kokoro-soft bg-kokoro-surface/85 p-8 sm:p-10">
+      <div class="text-center max-w-2xl mx-auto">
+        <p class="text-xs font-bold uppercase tracking-[0.24em] text-kokoro-rosegold">Cada fecha cuenta una historia</p>
+        <h2 class="mt-2 font-display text-3xl sm:text-4xl font-bold text-kokoro-wine">
+          ¿Qué ocasión celebras hoy?
+        </h2>
+      </div>
+
+      <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+        {OCCASIONS.map((occ) => (
+          <a
+            href={`/catalogo?ocasion=${encodeURIComponent(occ)}`}
+            class="rounded-full border border-kokoro-soft bg-white px-5 py-2.5 text-sm font-semibold text-kokoro-wine shadow-sm transition hover:-translate-y-0.5 hover:border-kokoro-primary hover:bg-kokoro-wine hover:text-white"
+          >
+            ✦ {occ}
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- ACTIVE PROMOTION BANNER -->
+  {firstPromo && (
+    <section class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div
+        class="relative overflow-hidden rounded-[2.25rem] p-8 sm:p-12 text-white shadow-kokoro"
+        style="background: linear-gradient(135deg, var(--kokoro-wine) 0%, var(--kokoro-primary) 65%, var(--kokoro-rosegold) 100%);"
+      >
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div class="max-w-2xl space-y-2">
+            <span class="inline-block rounded-full bg-white/18 px-3.5 py-1 text-xs font-semibold uppercase tracking-widest backdrop-blur-xs">
+              Promoción activa
+            </span>
+            <h2 class="font-display text-3xl sm:text-4xl font-bold">{firstPromo.title}</h2>
+            <p class="text-sm sm:text-base text-white/85">{firstPromo.description}</p>
+          </div>
+          <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+            <div class="rounded-2xl border border-dashed border-white/60 bg-white/12 px-5 py-3 text-center backdrop-blur-xs">
+              <p class="text-[10px] uppercase tracking-widest text-white/80">Usa el código</p>
+              <p class="font-mono text-xl font-bold tracking-widest">{firstPromo.code}</p>
+            </div>
+            <a
+              href="/catalogo"
+              class="rounded-full bg-white px-6 py-3.5 text-sm font-bold text-kokoro-wine shadow-md transition hover:scale-103"
+            >
+              Aprovechar ahora →
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- HOW IT WORKS -->
+  <section class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+    <div class="text-center max-w-2xl mx-auto mb-10">
+      <p class="text-xs font-bold uppercase tracking-[0.22em] text-kokoro-rosegold">Experiencia Kokoro Love</p>
+      <h2 class="mt-1 font-display text-3xl sm:text-4xl font-bold text-kokoro-wine">
+        Así creamos tu sorpresa perfecta
+      </h2>
+    </div>
+
+    <div class="grid gap-6 md:grid-cols-3">
+      {[
+        {
+          step: '01',
+          title: 'Elige tu detalle favorito',
+          desc: 'Explora arreglos con rosas frescas, cajas de madera grabadas a láser, chocolates belgas o combos exclusivos.',
+        },
+        {
+          step: '02',
+          title: 'Personalízalo a tu manera',
+          desc: 'Agrega el nombre, mensaje en tarjeta caligráfica, color de lazo satinado, presentación y fecha exacta de entrega.',
+        },
+        {
+          step: '03',
+          title: 'Confirmación y envío en Guayaquil',
+          desc: 'Confirmas por WhatsApp, te enviamos foto previa del resultado final y entregamos puntual en la puerta de tu ser querido.',
+        },
+      ].map((item) => (
+        <div class="rounded-3xl border border-kokoro-soft bg-white p-7 shadow-kokoro-sm space-y-3">
+          <span class="font-display text-4xl font-bold text-kokoro-blush">{item.step}</span>
+          <h3 class="font-display text-2xl font-bold text-kokoro-wine">{item.title}</h3>
+          <p class="text-sm text-kokoro-ink/75 leading-relaxed">{item.desc}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <!-- TESTIMONIALS + WHATSAPP CTA -->
+  <section class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div class="grid gap-6 md:grid-cols-3">
+      {[
+        {
+          quote: '“El combo Amor en Flor llegó impecable a Samborondón. Me enviaron foto antes de salir y la tarjeta escrita a mano emocionó muchísimo a mi esposa.”',
+          author: 'Carlos A. · Samborondón',
+        },
+        {
+          quote: '“La caja de madera grabada con nuestro aniversario superó toda expectativa. Se nota el cariño en cada detalle y los chocolates belgas son deliciosos.”',
+          author: 'Daniela R. · Urdesa, Guayaquil',
+        },
+        {
+          quote: '“Pedí el desayuno sorpresa a último minuto para el cumpleaños de mi mamá y llegaron puntuales a las 8:30 AM. ¡100% recomendados!”',
+          author: 'Andrea M. · Los Ceibos',
+        },
+      ].map((t) => (
+        <div class="rounded-3xl border border-kokoro-soft bg-white p-6 shadow-kokoro-sm flex flex-col justify-between">
+          <p class="text-sm italic text-kokoro-ink/80 leading-relaxed">{t.quote}</p>
+          <p class="mt-4 text-xs font-bold uppercase tracking-wider text-kokoro-rosegold">{t.author}</p>
+        </div>
+      ))}
+    </div>
+
+    <div class="mt-12 rounded-[2.25rem] border border-kokoro-soft bg-white p-8 sm:p-12 text-center shadow-kokoro">
+      <p class="font-script text-3xl text-kokoro-primary">¿Tienes una idea especial en mente?</p>
+      <h2 class="mt-2 font-display text-3xl sm:text-4xl font-bold text-kokoro-wine">
+        Diseñamos regalos 100% personalizados contigo
+      </h2>
+      <p class="mx-auto mt-3 max-w-xl text-sm text-kokoro-ink/75">
+        Escríbenos directamente por WhatsApp y armamos tu arreglo floral, grabado en madera o combo corporativo a la medida de tu presupuesto.
+      </p>
+      <div class="mt-6 flex flex-wrap justify-center gap-3">
+        <a
+          href={`https://wa.me/${waClean}?text=${encodeURIComponent('¡Hola Kokoro Love! Quisiera cotizar un regalo personalizado.')}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn-kokoro-primary rounded-full px-7 py-3.5 text-sm font-semibold"
+        >
+          Cotizar por WhatsApp
+        </a>
+        <a href="/catalogo" class="btn-kokoro-outline rounded-full px-7 py-3.5 text-sm font-semibold">
+          Explorar Catálogo
+        </a>
+      </div>
+    </div>
+  </section>
+</MainLayout>
