@@ -24,6 +24,7 @@ interface Props {
 
 export default function ProductCustomizer({ product, whatsappNumber, brandMotto }: Props) {
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
+  const [activeImageUrl, setActiveImageUrl] = useState(product.imageUrl);
   const [quantity, setQuantity] = useState(1);
 
   // Customization fields
@@ -98,7 +99,7 @@ export default function ProductCustomizer({ product, whatsappNumber, brandMotto 
       <div className="lg:col-span-6 space-y-6">
         <div className="relative overflow-hidden rounded-[2rem] border border-kokoro-soft bg-white shadow-kokoro">
           <img
-            src={product.imageUrl}
+            src={activeImageUrl || product.imageUrl}
             alt={product.name}
             className="aspect-square w-full object-cover"
           />
@@ -113,6 +114,25 @@ export default function ProductCustomizer({ product, whatsappNumber, brandMotto 
             </span>
           </div>
         </div>
+
+        {product.images.length > 1 && (
+          <div className="flex gap-2.5 overflow-x-auto pb-1">
+            {product.images.map((im) => (
+              <button
+                key={im.id || im.imageUrl}
+                type="button"
+                onClick={() => setActiveImageUrl(im.imageUrl)}
+                className={`h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 transition cursor-pointer ${
+                  (activeImageUrl || product.imageUrl) === im.imageUrl
+                    ? 'border-kokoro-primary ring-2 ring-kokoro-primary/25'
+                    : 'border-kokoro-soft opacity-75 hover:opacity-100'
+                }`}
+              >
+                <img src={im.imageUrl} alt={im.altText || product.name} className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Live Luxury Dedicatory Card Preview */}
         {product.customizable && (

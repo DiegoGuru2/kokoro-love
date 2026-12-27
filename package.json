@@ -12,9 +12,10 @@
     "preview": "astro preview",
     "check": "astro check",
     "db:push": "drizzle-kit push --force",
+    "db:migrate": "tsx src/db/migrate.ts",
     "db:generate": "drizzle-kit generate",
     "db:seed": "tsx src/db/seed.ts",
-    "db:setup": "drizzle-kit push --force && tsx src/db/seed.ts"
+    "db:setup": "tsx src/db/migrate.ts && tsx src/db/seed.ts"
   },
   "dependencies": {
     "@astrojs/react": "^5.0.7",

@@ -19,12 +19,24 @@ import {
   CheckCircle2,
   Menu,
   X,
+  Image as ImageIcon,
+  UserCog,
 } from 'lucide-react';
 import type { StoreSettings } from '../../lib/defaults';
-import type { CategoryItem, ProductWithDetails, PromotionItem } from '../../lib/store';
+import type {
+  AdminUserItem,
+  CategoryItem,
+  MediaAssetItem,
+  ProductWithDetails,
+  PromotionItem,
+  RoleItem,
+  TableSummaryItem,
+} from '../../lib/store';
 import AdminProductsTab from './AdminProductsTab';
 import AdminOrdersTab, { type AdminOrder } from './AdminOrdersTab';
 import AdminSettingsTab from './AdminSettingsTab';
+import AdminMediaTab from './AdminMediaTab';
+import AdminUsersTab from './AdminUsersTab';
 import {
   AdminAuditTab,
   AdminCategoriesTab,
@@ -46,6 +58,8 @@ export interface AdminDashboardPayload {
     lowStockCount: number;
     totalCustomers: number;
     activePromotions: number;
+    totalMedia: number;
+    totalUsers: number;
   };
   salesSeries: Array<{ label: string; total: number; count: number }>;
   topProducts: Array<{ name: string; image: string; units: number; revenue: number }>;
@@ -65,6 +79,10 @@ export interface AdminDashboardPayload {
     createdAt: string;
   }>;
   promotions: PromotionItem[];
+  mediaAssets: MediaAssetItem[];
+  adminUsers: AdminUserItem[];
+  roles: RoleItem[];
+  tablesSummary: TableSummaryItem[];
   auditLogs: Array<{
     id: number;
     userName: string | null;
@@ -82,11 +100,13 @@ type TabKey =
   | 'dashboard'
   | 'orders'
   | 'products'
+  | 'media'
   | 'categories'
   | 'inventory'
   | 'customers'
   | 'promotions'
   | 'settings'
+  | 'users'
   | 'audit';
 
 export default function AdminApp({ initialData }: { initialData: AdminDashboardPayload }) {
@@ -126,16 +146,21 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
   const navItems: Array<{ key: TabKey; label: string; icon: typeof LayoutDashboard; badge?: number }> = [
     { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { key: 'orders', label: 'Pedidos', icon: ShoppingCart, badge: data.metrics.pendingOrdersCount },
-    { key: 'products', label: 'Productos', icon: Package, badge: data.metrics.totalProducts },
+    { key: 'products', label: 'Productos y Precios', icon: Package, badge: data.metrics.totalProducts },
+    { key: 'media', label: 'Almacén Imágenes', icon: ImageIcon, badge: data.metrics.totalMedia },
     { key: 'categories', label: 'Categorías', icon: Layers },
     { key: 'inventory', label: 'Inventario', icon: Boxes, badge: data.metrics.lowStockCount || undefined },
     { key: 'customers', label: 'Clientes', icon: Users },
     { key: 'promotions', label: 'Promociones', icon: Tag },
     { key: 'settings', label: 'Diseño y CMS', icon: Settings },
+    { key: 'users', label: 'Usuarios y BD', icon: UserCog, badge: data.metrics.totalUsers },
     { key: 'audit', label: 'Auditoría', icon: Shield },
   ];
 
   const maxDaySale = Math.max(10, ...data.salesSeries.map((s) => s.total));
+  const cloudinaryConfigured = Boolean(
+    data.settings.cloudinary_cloud_name?.trim() && data.settings.cloudinary_upload_preset?.trim()
+  );
 
   return (
     <div className="min-h-screen bg-kokoro-bg text-kokoro-ink flex">
@@ -149,7 +174,9 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
           />
           <div className="min-w-0">
             <p className="font-display text-xl font-bold text-kokoro-wine truncate">{data.settings.brand_name}</p>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-kokoro-rosegold">Admin TiDB</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-kokoro-rosegold">
+              Admin TiDB · 17 Tablas
+            </p>
           </div>
         </div>
 
@@ -211,7 +238,7 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="fixed inset-0 bg-black/45" onClick={() => setMobileNavOpen(false)} />
-          <div className="relative z-10 flex w-68 flex-col bg-white p-5 shadow-2xl">
+          <div className="relative z-10 flex w-68 flex-col bg-white p-5 shadow-2xl overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
               <span className="font-display text-xl font-bold text-kokoro-wine">{data.settings.brand_name}</span>
               <button type="button" onClick={() => setMobileNavOpen(false)}>
@@ -253,7 +280,6 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top bar */}
         <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-kokoro-soft bg-white/90 px-5 py-4 backdrop-blur-md">
           <div className="flex items-center gap-3">
             <button
@@ -273,20 +299,17 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={refreshData}
-              disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-full border border-kokoro-soft bg-kokoro-bg px-4 py-2 text-xs font-semibold text-kokoro-wine hover:bg-kokoro-surface cursor-pointer"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              Sincronizar
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={refreshData}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 rounded-full border border-kokoro-soft bg-kokoro-bg px-4 py-2 text-xs font-semibold text-kokoro-wine hover:bg-kokoro-surface cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            Sincronizar
+          </button>
         </header>
 
-        {/* Toast */}
         {toast && (
           <div className="fixed bottom-5 right-5 z-50">
             <div
@@ -303,7 +326,6 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
         <main className="flex-1 p-5 sm:p-7 max-w-7xl w-full mx-auto space-y-6">
           {tab === 'dashboard' && (
             <div className="space-y-6">
-              {/* KPI Grid */}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {[
                   {
@@ -327,7 +349,7 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
                   {
                     label: 'Alertas Stock Bajo',
                     value: String(data.metrics.lowStockCount),
-                    sub: `${data.metrics.activeProducts} productos activos`,
+                    sub: `${data.metrics.activeProducts} productos · ${data.metrics.totalMedia} fotos`,
                     icon: AlertTriangle,
                   },
                 ].map((kpi) => {
@@ -352,7 +374,6 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
                 })}
               </div>
 
-              {/* Sales Chart + Top Products */}
               <div className="grid gap-6 lg:grid-cols-12">
                 <div className="lg:col-span-7 rounded-3xl border border-kokoro-soft bg-white p-6 shadow-kokoro-sm">
                   <div className="flex items-center justify-between mb-6">
@@ -420,7 +441,6 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
                 </div>
               </div>
 
-              {/* Low stock alerts & Quick actions */}
               <div className="grid gap-6 lg:grid-cols-2">
                 <div className="rounded-3xl border border-kokoro-soft bg-white p-6 shadow-kokoro-sm space-y-3">
                   <div className="flex items-center justify-between">
@@ -458,28 +478,28 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
                       onClick={() => setTab('products')}
                       className="btn-kokoro-primary rounded-2xl py-3 px-4 text-xs font-semibold cursor-pointer"
                     >
-                      + Registrar Producto
+                      + Productos y Precios
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('media')}
+                      className="btn-kokoro-outline rounded-2xl py-3 px-4 text-xs font-semibold cursor-pointer"
+                    >
+                      Subir Fotos al Almacén
                     </button>
                     <button
                       type="button"
                       onClick={() => setTab('settings')}
                       className="btn-kokoro-outline rounded-2xl py-3 px-4 text-xs font-semibold cursor-pointer"
                     >
-                      Editar Banner y Colores
+                      Banner, Colores y WhatsApp
                     </button>
                     <button
                       type="button"
-                      onClick={() => setTab('orders')}
+                      onClick={() => setTab('users')}
                       className="btn-kokoro-outline rounded-2xl py-3 px-4 text-xs font-semibold cursor-pointer"
                     >
-                      Revisar Pedidos ({data.metrics.pendingOrdersCount})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTab('promotions')}
-                      className="btn-kokoro-outline rounded-2xl py-3 px-4 text-xs font-semibold cursor-pointer"
-                    >
-                      Crear Cupón ({data.metrics.activePromotions})
+                      Usuarios y 17 Tablas BD
                     </button>
                   </div>
                 </div>
@@ -491,6 +511,16 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
             <AdminProductsTab
               products={data.products}
               categories={data.categories}
+              mediaAssets={data.mediaAssets}
+              onRefresh={refreshData}
+              onNotify={notify}
+            />
+          )}
+
+          {tab === 'media' && (
+            <AdminMediaTab
+              assets={data.mediaAssets}
+              cloudinaryConfigured={cloudinaryConfigured}
               onRefresh={refreshData}
               onNotify={notify}
             />
@@ -501,7 +531,12 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
           )}
 
           {tab === 'categories' && (
-            <AdminCategoriesTab categories={data.categories} onRefresh={refreshData} onNotify={notify} />
+            <AdminCategoriesTab
+              categories={data.categories}
+              mediaAssets={data.mediaAssets}
+              onRefresh={refreshData}
+              onNotify={notify}
+            />
           )}
 
           {tab === 'inventory' && (
@@ -515,7 +550,23 @@ export default function AdminApp({ initialData }: { initialData: AdminDashboardP
           )}
 
           {tab === 'settings' && (
-            <AdminSettingsTab initialSettings={data.settings} onRefresh={refreshData} onNotify={notify} />
+            <AdminSettingsTab
+              initialSettings={data.settings}
+              mediaAssets={data.mediaAssets}
+              onRefresh={refreshData}
+              onNotify={notify}
+            />
+          )}
+
+          {tab === 'users' && (
+            <AdminUsersTab
+              users={data.adminUsers}
+              roles={data.roles}
+              tablesSummary={data.tablesSummary}
+              currentUserId={data.user.id}
+              onRefresh={refreshData}
+              onNotify={notify}
+            />
           )}
 
           {tab === 'audit' && <AdminAuditTab logs={data.auditLogs} />}

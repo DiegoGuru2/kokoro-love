@@ -4,6 +4,7 @@ import { getDb, getPool } from './index';
 import {
   roles,
   users,
+  mediaAssets,
   categories,
   products,
   productImages,
@@ -23,48 +24,177 @@ import { hashPassword } from '../lib/auth';
 
 async function seed() {
   const db = getDb();
-  console.log('🌸 Iniciando carga inicial de Kokoro Love en TiDB Cloud...');
+  console.log('🌸 Iniciando carga y organización completa de Kokoro Love en TiDB Cloud...');
 
   // 1. Roles
-  let [adminRole] = await db.select().from(roles).where(eq(roles.name, 'Super Admin')).limit(1);
-  if (!adminRole) {
-    await db.insert(roles).values([
-      {
-        name: 'Super Admin',
-        description: 'Control total del catálogo, pedidos, clientes, promociones y configuración del sitio.',
-        permissionsJson: JSON.stringify(['all']),
-      },
-      {
-        name: 'Gestor de Pedidos',
-        description: 'Gestión de pedidos, inventario y atención al cliente.',
-        permissionsJson: JSON.stringify(['orders', 'inventory', 'customers']),
-      },
-    ]);
-    [adminRole] = await db.select().from(roles).where(eq(roles.name, 'Super Admin')).limit(1);
-  }
+  const roleSeeds = [
+    {
+      name: 'Super Admin',
+      description: 'Control total del catálogo, precios, imágenes, usuarios, pedidos y configuración del sitio.',
+      permissionsJson: JSON.stringify(['all']),
+    },
+    {
+      name: 'Gestor de Pedidos',
+      description: 'Gestión de pedidos, inventario y atención al cliente.',
+      permissionsJson: JSON.stringify(['orders', 'inventory', 'customers']),
+    },
+    {
+      name: 'Editor de Catálogo',
+      description: 'Administración de productos, precios, categorías y almacén de imágenes.',
+      permissionsJson: JSON.stringify(['products', 'categories', 'media']),
+    },
+  ];
 
-  // 2. Default Admin User
-  const adminEmail = process.env.ADMIN_EMAIL || 'admin@kokorolove.ec';
-  const adminPassword = process.env.ADMIN_PASSWORD || 'KokoroAdmin2026!';
-  const existingAdmin = await db.select().from(users).where(eq(users.email, adminEmail)).limit(1);
-  let adminUserId: number;
-  if (existingAdmin.length === 0) {
+  for (const r of roleSeeds) {
+    const exists = await db.select().from(roles).where(eq(roles.name, r.name)).limit(1);
+    if (exists.length === 0) {
+      await db.insert(roles).values(r);
+    }
+  }
+  const [adminRole] = await db.select().from(roles).where(eq(roles.name, 'Super Admin')).limit(1);
+
+  // 2. Owner Super Admin User (dismardxy@gmail.com) + secondary default admin
+  const ownerEmail = (process.env.OWNER_ADMIN_EMAIL || 'dismardxy@gmail.com').trim().toLowerCase();
+  const ownerPassword = process.env.OWNER_ADMIN_PASSWORD || 'KokoroLove#2026!';
+
+  let [ownerUser] = await db.select().from(users).where(eq(users.email, ownerEmail)).limit(1);
+  if (!ownerUser) {
     await db.insert(users).values({
-      name: 'Administrador Kokoro Love',
-      email: adminEmail,
-      passwordHash: hashPassword(adminPassword),
+      name: 'Diego — Dueño Kokoro Love',
+      email: ownerEmail,
+      passwordHash: hashPassword(ownerPassword),
       roleId: adminRole?.id ?? null,
       isActive: true,
     });
-    const [created] = await db.select().from(users).where(eq(users.email, adminEmail)).limit(1);
-    adminUserId = created.id;
-    console.log(`✅ Usuario administrador creado: ${adminEmail}`);
+    [ownerUser] = await db.select().from(users).where(eq(users.email, ownerEmail)).limit(1);
+    console.log(`✅ Usuario propietario Super Admin creado: ${ownerEmail}`);
   } else {
-    adminUserId = existingAdmin[0].id;
-    console.log(`ℹ️ Usuario administrador ya existe: ${adminEmail}`);
+    await db
+      .update(users)
+      .set({
+        passwordHash: hashPassword(ownerPassword),
+        roleId: adminRole?.id ?? ownerUser.roleId,
+        isActive: true,
+      })
+      .where(eq(users.id, ownerUser.id));
+    console.log(`✅ Usuario propietario Super Admin actualizado: ${ownerEmail}`);
   }
 
-  // 3. CMS Settings
+  const adminUserId = ownerUser.id;
+
+  // Also ensure backup studio admin exists
+  const backupEmail = (process.env.ADMIN_EMAIL || 'admin@kokorolove.ec').trim().toLowerCase();
+  const backupPassword = process.env.ADMIN_PASSWORD || 'KokoroAdmin2026!';
+  const existingBackup = await db.select().from(users).where(eq(users.email, backupEmail)).limit(1);
+  if (existingBackup.length === 0) {
+    await db.insert(users).values({
+      name: 'Administrador Kokoro Love',
+      email: backupEmail,
+      passwordHash: hashPassword(backupPassword),
+      roleId: adminRole?.id ?? null,
+      isActive: true,
+    });
+  }
+
+  // 3. Seed Media Assets Vault (organized by folder!)
+  const seedMedia = [
+    {
+      title: 'Logo Oficial KOKORO Love',
+      folder: 'marca',
+      url: '/images/logo-kokoro-love.png',
+      mimeType: 'image/png',
+      altText: 'Logo oficial de KOKORO Love - Gifts, Flowers, Chocolates',
+    },
+    {
+      title: 'Banner Principal Editorial Kokoro',
+      folder: 'banners',
+      url: '/images/hero-banner.jpg',
+      mimeType: 'image/jpeg',
+      altText: 'Banner principal con rosas borgoña, blush y chocolates belgas',
+    },
+    {
+      title: 'Ramo Imperial 18 Rosas Borgoña y Sakura',
+      folder: 'productos',
+      url: '/images/cat-flores.jpg',
+      mimeType: 'image/jpeg',
+      altText: 'Ramo de rosas ecuatorianas borgoña y rosa sakura',
+    },
+    {
+      title: 'Caja de Madera Grabada Corazón',
+      folder: 'productos',
+      url: '/images/cat-madera.jpg',
+      mimeType: 'image/jpeg',
+      altText: 'Caja artesanal de madera nogal y abedul grabada con corazón',
+    },
+    {
+      title: 'Cofre de Chocolates Belgas y Pétalos',
+      folder: 'productos',
+      url: '/images/cat-chocolates.jpg',
+      mimeType: 'image/jpeg',
+      altText: 'Bombones de chocolate belga oscuro, ruby y blanco con pétalos',
+    },
+    {
+      title: 'Combo Boutique Amor en Flor',
+      folder: 'productos',
+      url: '/images/cat-combos.jpg',
+      mimeType: 'image/jpeg',
+      altText: 'Caja doble de rosas, bombones belgas y vela aromática',
+    },
+    {
+      title: 'Rosa Eterna en Cúpula de Cristal LED',
+      folder: 'productos',
+      url: '/images/prod-rosa-eterna.jpg',
+      mimeType: 'image/jpeg',
+      altText: 'Rosa preservada borgoña en cúpula de vidrio con luces LED',
+    },
+    {
+      title: 'Desayuno Sorpresa Amanecer Kokoro',
+      folder: 'productos',
+      url: '/images/prod-desayuno-sorpresa.jpg',
+      mimeType: 'image/jpeg',
+      altText: 'Bandeja de desayuno sorpresa con croissants, fresas y rosas',
+    },
+    {
+      title: 'Caja Corazón de Terciopelo Rosas y Trufas',
+      folder: 'productos',
+      url: '/images/prod-caja-corazon.jpg',
+      mimeType: 'image/jpeg',
+      altText: 'Caja de terciopelo en forma de corazón con rosas y trufas',
+    },
+    {
+      title: 'Caja Celebración y Macarons Franceses',
+      folder: 'productos',
+      url: '/images/prod-graduacion.jpg',
+      mimeType: 'image/jpeg',
+      altText: 'Arreglo floral pastel con caja de macarons franceses',
+    },
+    {
+      title: 'Portarretrato de Madera y Florero Sakura',
+      folder: 'productos',
+      url: '/images/prod-placa-madera.jpg',
+      mimeType: 'image/jpeg',
+      altText: 'Portarretrato de madera con florero de vidrio y flores secas',
+    },
+  ];
+
+  for (const m of seedMedia) {
+    const existing = await db.select().from(mediaAssets).where(eq(mediaAssets.url, m.url)).limit(1);
+    if (existing.length === 0) {
+      await db.insert(mediaAssets).values({
+        title: m.title,
+        folder: m.folder,
+        storageProvider: 'local',
+        url: m.url,
+        mimeType: m.mimeType,
+        fileSize: 0,
+        altText: m.altText,
+        uploadedByUserId: adminUserId,
+      });
+    }
+  }
+  console.log('✅ Almacén de Imágenes (media_assets) sincronizado.');
+
+  // 4. CMS Settings
   for (const def of SETTING_DEFINITIONS) {
     const existing = await db.select().from(settings).where(eq(settings.key, def.key)).limit(1);
     if (existing.length === 0) {
@@ -78,7 +208,7 @@ async function seed() {
   }
   console.log('✅ Configuración comercial y paleta de colores sincronizadas.');
 
-  // 4. Categories
+  // 5. Categories
   const seedCategories = [
     {
       name: 'Arreglos Florales',
@@ -126,9 +256,9 @@ async function seed() {
     }
     categoryIdBySlug.set(cat.slug, found.id);
   }
-  console.log('✅ Categorías creadas.');
+  console.log('✅ Categorías verificadas.');
 
-  // 5. Products
+  // 6. Products (with costPrice for profit margin tracking!)
   const seedProducts = [
     {
       categorySlug: 'arreglos-florales',
@@ -140,6 +270,7 @@ async function seed() {
         'Nuestro ramo insignia combina rosas ecuatorianas seleccionadas en tonos vino borgoña y rosa pastel sakura, acompañadas de eucalipto aromático fresco y envoltura editorial en papel lino crema. Incluye tarjeta personalizada escrita a mano y nutriente floral.',
       price: '48.00',
       compareAtPrice: '56.00',
+      costPrice: '21.00',
       imageUrl: '/images/cat-flores.jpg',
       occasions: ['Aniversarios', 'San Valentín', 'Cumpleaños', 'Cumplemeses'],
       isFeatured: true,
@@ -160,9 +291,10 @@ async function seed() {
       sku: 'KKR-FLR-002',
       shortDescription: 'Rosa natural preservada tono vino profundo bajo cúpula de cristal con base de nogal y luz cálida.',
       description:
-        'Una rosa ecuatoriana natural preservada para durar años sin perder su textura aterciopelada. Protegida bajo una cúpula de cristal soplado sobre base de madera de nogal con micro-luces LED cálidas y pétalos decorativos. Un símbolo inolvidable de amor duradero.',
+        'Una rosa ecuatoriana natural preservada para durar años sin perder su textura aterciopelada. Protegida bajo una cúpula de cristal soplado sobre base de madera de nogal con micro-luces LED cálidas y pétalos decorativos.',
       price: '39.00',
       compareAtPrice: '46.00',
+      costPrice: '17.50',
       imageUrl: '/images/prod-rosa-eterna.jpg',
       occasions: ['Aniversarios', 'San Valentín', 'Cumplemeses', 'Día de la Madre'],
       isFeatured: true,
@@ -182,9 +314,10 @@ async function seed() {
       sku: 'KKR-MAD-001',
       shortDescription: 'Cofre artesanal de nogal y abedul con grabado láser personalizado, flores secas y tarjeta dedicatoria.',
       description:
-        'Elaborada en madera natural de nogal con tapa de abedul claro grabada con precisión láser con el nombre, fecha o símbolo especial que elijas. Forrada interiormente con papel seda rosa sakura y detalles florales preservados, ideal para guardar cartas, joyas o fotografías.',
+        'Elaborada en madera natural de nogal con tapa de abedul claro grabada con precisión láser con el nombre, fecha o símbolo especial que elijas. Forrada interiormente con papel seda rosa sakura y detalles florales preservados.',
       price: '42.00',
       compareAtPrice: null,
+      costPrice: '18.00',
       imageUrl: '/images/cat-madera.jpg',
       occasions: ['Aniversarios', 'Cumpleaños', 'Graduaciones', 'Agradecimiento'],
       isFeatured: true,
@@ -204,9 +337,10 @@ async function seed() {
       sku: 'KKR-MAD-002',
       shortDescription: 'Marco minimalista de madera con grabado delicado y tubo de vidrio con flores preservadas.',
       description:
-        'Un detalle cálido y moderno para el escritorio o mesa de noche. Incluye impresión fotográfica de alta definición (si deseas enviarnos tu foto por WhatsApp), base grabada con un corazón minimalista y florero de cristal con bouquet seco en tonos rosa y marfil.',
+        'Un detalle cálido y moderno para el escritorio o mesa de noche. Incluye impresión fotográfica de alta definición, base grabada con un corazón minimalista y florero de cristal con bouquet seco en tonos rosa y marfil.',
       price: '32.00',
       compareAtPrice: null,
+      costPrice: '13.50',
       imageUrl: '/images/prod-placa-madera.jpg',
       occasions: ['Cumplemeses', 'Aniversarios', 'Día de la Madre', 'Graduaciones'],
       isFeatured: false,
@@ -226,9 +360,10 @@ async function seed() {
       sku: 'KKR-CHO-001',
       shortDescription: '12 bombones artesanales de chocolate belga oscuro, ruby y blanco con pétalos comestibles y hoja oro rosado.',
       description:
-        'Selección gourmet de 12 trufas y bombones rellenos de ganache de maracuyá ecuatoriano, frutos rojos, praliné de avellana y crema de vainilla. Presentados en caja rígida blush y borgoña con lazo satinado y tarjeta personalizada.',
+        'Selección gourmet de 12 trufas y bombones rellenos de ganache de maracuyá ecuatoriano, frutos rojos, praliné de avellana y crema de vainilla. Presentados en caja rígida blush y borgoña con lazo satinado.',
       price: '34.00',
       compareAtPrice: '39.00',
+      costPrice: '14.00',
       imageUrl: '/images/cat-chocolates.jpg',
       occasions: ['San Valentín', 'Cumpleaños', 'Cumplemeses', 'Solo porque sí'],
       isFeatured: true,
@@ -248,9 +383,10 @@ async function seed() {
       sku: 'KKR-CMB-001',
       shortDescription: 'Caja doble de lujo con rosas frescas borgoña y blush, bombones belgas y vela aromática oro rosado.',
       description:
-        'Nuestra experiencia insignia para ocasiones inolvidables. Reúne 12 rosas ecuatorianas en espuma floral hidratada, 10 bombones artesanales de cacao fino y chocolate ruby, una vela de soja con aroma a peonía y vainilla en frasco esmerilado tapa rose-gold, y tu dedicatoria personalizada.',
+        'Nuestra experiencia insignia para ocasiones inolvidables. Reúne 12 rosas ecuatorianas en espuma floral hidratada, 10 bombones artesanales de cacao fino y chocolate ruby, una vela de soja con aroma a peonía y vainilla, y tu dedicatoria personalizada.',
       price: '78.00',
       compareAtPrice: '89.00',
+      costPrice: '36.00',
       imageUrl: '/images/cat-combos.jpg',
       occasions: ['Aniversarios', 'San Valentín', 'Cumpleaños', 'Día de la Madre'],
       isFeatured: true,
@@ -270,9 +406,10 @@ async function seed() {
       sku: 'KKR-CMB-002',
       shortDescription: 'Caja de terciopelo rosa blush en forma de corazón dividida entre rosas frescas y trufas doradas.',
       description:
-        'Un regalo que conquista desde la primera mirada. Mitad rosas ecuatorianas rojas y pastel perfectamente dispuestas, mitad trufas artesanales de chocolate oscuro con destellos de polvo oro rosado comestible. Incluye lazo y tarjeta con mensaje personalizado.',
+        'Un regalo que conquista desde la primera mirada. Mitad rosas ecuatorianas rojas y pastel perfectamente dispuestas, mitad trufas artesanales de chocolate oscuro con destellos de polvo oro rosado comestible.',
       price: '64.00',
       compareAtPrice: '72.00',
+      costPrice: '28.50',
       imageUrl: '/images/prod-caja-corazon.jpg',
       occasions: ['San Valentín', 'Aniversarios', 'Cumplemeses', 'Cumpleaños'],
       isFeatured: true,
@@ -292,9 +429,10 @@ async function seed() {
       sku: 'KKR-DES-001',
       shortDescription: 'Bandeja de madera con croissants recién horneados, fresas con chocolate, mini ramo de rosas y taza cerámica.',
       description:
-        'Comienza su día especial con un despertar inolvidable en Guayaquil. Incluye bandeja reutilizable de madera clara, 2 croissants artesanales de mantequilla, 6 fresas bañadas en chocolate oscuro y ruby, mini arreglo de rosas blush en frasco de cristal, taza cerámica mate con café pasado o capuccino, miel pura y servilleta de lino borgoña.',
+        'Comienza su día especial con un despertar inolvidable en Guayaquil. Incluye bandeja reutilizable de madera clara, 2 croissants artesanales, 6 fresas bañadas en chocolate oscuro y ruby, mini arreglo de rosas blush, taza cerámica mate con café y miel pura.',
       price: '54.00',
       compareAtPrice: null,
+      costPrice: '24.00',
       imageUrl: '/images/prod-desayuno-sorpresa.jpg',
       occasions: ['Cumpleaños', 'Aniversarios', 'Día de la Madre', 'Cumplemeses'],
       isFeatured: true,
@@ -314,9 +452,10 @@ async function seed() {
       sku: 'KKR-CEL-001',
       shortDescription: 'Arreglo floral blanco y blush en macetero cerámico acompañado de 10 macarons artesanales y caja sorpresa.',
       description:
-        'Pensada para graduaciones, ascensos, cumpleaños elegantes y momentos que merecen brindarse con estilo. Combina un bouquet compacto en tonos crema y rosa pastel, estuche de 10 macarons franceses (frambuesa, vainilla de Madagascar y rosa) y caja rígida personalizada con lazo borgoña.',
+        'Pensada para graduaciones, ascensos y cumpleaños elegantes. Combina un bouquet compacto en tonos crema y rosa pastel, estuche de 10 macarons franceses y caja rígida personalizada con lazo borgoña.',
       price: '58.00',
       compareAtPrice: '65.00',
+      costPrice: '26.00',
       imageUrl: '/images/prod-graduacion.jpg',
       occasions: ['Graduaciones', 'Cumpleaños', 'Agradecimiento', 'Día de la Madre'],
       isFeatured: false,
@@ -345,6 +484,7 @@ async function seed() {
         description: prod.description,
         price: prod.price,
         compareAtPrice: prod.compareAtPrice,
+        costPrice: prod.costPrice,
         imageUrl: prod.imageUrl,
         occasionsJson: JSON.stringify(prod.occasions),
         customizable: true,
@@ -380,12 +520,14 @@ async function seed() {
           isActive: true,
         });
       }
+    } else if (!found.costPrice) {
+      await db.update(products).set({ costPrice: prod.costPrice }).where(eq(products.id, found.id));
     }
     productIdBySlug.set(prod.slug, found.id);
   }
-  console.log('✅ Catálogo inicial de 9 productos y sus variantes/inventario listos.');
+  console.log('✅ Productos, precios, costos internos, variantes e inventario verificados.');
 
-  // 6. Promotions
+  // 7. Promotions
   const seedPromos = [
     {
       code: 'KOKORO10',
@@ -428,14 +570,12 @@ async function seed() {
       await db.insert(promotions).values(promo);
     }
   }
-  console.log('✅ Promociones y cupones activos creados.');
 
-  // 7. Sample Customers & Orders (only if orders table is empty so dashboard looks alive!)
+  // 8. Sample Orders only if empty
   const existingOrders = await db.select().from(orders).limit(1);
   if (existingOrders.length === 0) {
     const now = Date.now();
     const dayMs = 24 * 60 * 60 * 1000;
-
     const sampleOrders = [
       {
         code: 'KKR-2026-1001',
@@ -458,76 +598,9 @@ async function seed() {
         ribbon: 'Vino Borgoña',
         createdOffsetDays: 4,
       },
-      {
-        code: 'KKR-2026-1002',
-        name: 'Mateo Cevallos',
-        phone: '+593 99 781 2045',
-        email: 'mateo.c@example.com',
-        city: 'Guayaquil',
-        address: 'Urdesa Central, Av. Víctor Emilio Estrada 412',
-        deliveryDate: '2026-12-27',
-        timeSlot: 'Tarde (14:00 - 17:00)',
-        occasion: 'Cumplemeses',
-        status: 'en_preparacion',
-        paymentStatus: 'pagado',
-        productSlug: 'caja-corazon-terciopelo-rosas-trufas',
-        productName: 'Caja Corazón de Terciopelo Rosas & Trufas',
-        productImage: '/images/prod-caja-corazon.jpg',
-        price: 64,
-        recipient: 'Valeria Torres',
-        message: 'Feliz cumplemes mi vida. Cada mes contigo es mi favorito.',
-        ribbon: 'Rosa Sakura',
-        createdOffsetDays: 2,
-      },
-      {
-        code: 'KKR-2026-1003',
-        name: 'Sofía Vera',
-        phone: '+593 96 305 8811',
-        email: 'sofia.vera@example.com',
-        city: 'Guayaquil',
-        address: 'Los Ceibos, Av. Primera y Calle Tercera',
-        deliveryDate: '2026-12-28',
-        timeSlot: 'Mañana (09:00 - 12:00)',
-        occasion: 'Cumpleaños',
-        status: 'confirmado',
-        paymentStatus: 'pagado',
-        productSlug: 'desayuno-sorpresa-amanecer-kokoro',
-        productName: 'Desayuno Sorpresa Amanecer Kokoro',
-        productImage: '/images/prod-desayuno-sorpresa.jpg',
-        price: 54,
-        recipient: 'Mamá Elena',
-        message: 'Feliz cumpleaños mami, gracias por ser siempre nuestro corazón.',
-        ribbon: 'Oro Rosado',
-        createdOffsetDays: 1,
-      },
-      {
-        code: 'KKR-2026-1004',
-        name: 'Andrés Morales',
-        phone: '+593 99 550 1129',
-        email: 'andres.morales@example.com',
-        city: 'Guayaquil',
-        address: 'Kennedy Norte, Av. Francisco de Orellana, Edif. Centrum',
-        deliveryDate: '2026-12-28',
-        timeSlot: 'Tarde (14:00 - 17:00)',
-        occasion: 'Graduaciones',
-        status: 'pendiente',
-        paymentStatus: 'pendiente',
-        productSlug: 'ramo-imperial-kokoro-18-rosas',
-        productName: 'Ramo Imperial Kokoro (18 Rosas)',
-        productImage: '/images/cat-flores.jpg',
-        price: 48,
-        recipient: 'Paula Morales',
-        message: '¡Lo lograste, arquitecta! Qué orgullo verte brillar.',
-        ribbon: 'Rosa Frambuesa',
-        createdOffsetDays: 0,
-      },
     ];
-
     for (const s of sampleOrders) {
-      const fee = s.price >= 65 ? 0 : 4.5;
-      const total = s.price + fee;
       const createdAt = new Date(now - s.createdOffsetDays * dayMs);
-
       await db.insert(customers).values({
         fullName: s.name,
         email: s.email,
@@ -535,10 +608,9 @@ async function seed() {
         city: s.city,
         address: s.address,
         totalOrders: 1,
-        totalSpent: total.toFixed(2),
+        totalSpent: s.price.toFixed(2),
       });
       const [cust] = await db.select().from(customers).where(eq(customers.phone, s.phone)).limit(1);
-
       await db.insert(orders).values({
         orderCode: s.code,
         customerId: cust?.id ?? null,
@@ -555,13 +627,12 @@ async function seed() {
         paymentMethod: 'whatsapp_transferencia',
         subtotal: s.price.toFixed(2),
         discountAmount: '0.00',
-        deliveryFee: fee.toFixed(2),
-        total: total.toFixed(2),
+        deliveryFee: '0.00',
+        total: s.price.toFixed(2),
         whatsappSent: true,
         createdAt,
       });
       const [ord] = await db.select().from(orders).where(eq(orders.orderCode, s.code)).limit(1);
-
       const prodId = productIdBySlug.get(s.productSlug) ?? null;
       await db.insert(customizations).values({
         orderId: ord.id,
@@ -572,12 +643,7 @@ async function seed() {
         presentationType: 'Caja rígida de lujo con lazo satinado',
         deliveryDate: s.deliveryDate,
       });
-      const [customRow] = await db
-        .select()
-        .from(customizations)
-        .where(eq(customizations.orderId, ord.id))
-        .limit(1);
-
+      const [customRow] = await db.select().from(customizations).where(eq(customizations.orderId, ord.id)).limit(1);
       await db.insert(orderItems).values({
         orderId: ord.id,
         productId: prodId,
@@ -589,30 +655,31 @@ async function seed() {
         totalPrice: s.price.toFixed(2),
         customizationId: customRow?.id ?? null,
       });
-
       await db.insert(payments).values({
         orderId: ord.id,
-        amount: total.toFixed(2),
+        amount: s.price.toFixed(2),
         method: 'whatsapp_transferencia',
         status: s.paymentStatus,
         reference: `REF-${s.code}`,
-        paidAt: s.paymentStatus === 'pagado' ? createdAt : null,
+        paidAt: createdAt,
       });
     }
-
-    await db.insert(auditLogs).values({
-      userId: adminUserId,
-      userName: 'Administrador Kokoro Love',
-      action: 'SEED_DATABASE',
-      entityType: 'system',
-      entityId: 'init',
-      detailsJson: JSON.stringify({ message: 'Catálogo inicial y pedidos de ejemplo cargados en TiDB.' }),
-    });
-
-    console.log('✅ Pedidos, clientes y pagos de demostración creados.');
   }
 
-  console.log('💖 Seed de Kokoro Love completado con éxito.');
+  await db.insert(auditLogs).values({
+    userId: adminUserId,
+    userName: ownerUser.name,
+    action: 'SYNC_DATABASE_AND_MEDIA_VAULT',
+    entityType: 'system',
+    entityId: 'kokoro_love',
+    detailsJson: JSON.stringify({
+      ownerEmail,
+      tables: 17,
+      message: 'Usuario propietario, costos internos y almacén de imágenes sincronizados.',
+    }),
+  });
+
+  console.log('💖 Seed y organización de Kokoro Love completados con éxito.');
 }
 
 seed()

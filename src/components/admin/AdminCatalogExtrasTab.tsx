@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Plus, Trash2, Pencil, AlertTriangle, Tag, Users, Shield, Boxes, Layers } from 'lucide-react';
-import type { CategoryItem, ProductWithDetails, PromotionItem } from '../../lib/store';
-import { MEDIA_LIBRARY } from '../../lib/defaults';
+import type { CategoryItem, MediaAssetItem, ProductWithDetails, PromotionItem } from '../../lib/store';
 
 interface CustomerRow {
   id: number;
@@ -28,10 +27,12 @@ interface AuditRow {
 /* ==================== CATEGORIES TAB ==================== */
 export function AdminCategoriesTab({
   categories,
+  mediaAssets,
   onRefresh,
   onNotify,
 }: {
   categories: CategoryItem[];
+  mediaAssets: MediaAssetItem[];
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, type?: 'ok' | 'err') => void;
 }) {
@@ -126,15 +127,15 @@ export function AdminCategoriesTab({
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-kokoro-wine mb-1">Imagen</label>
+          <label className="block text-xs font-semibold text-kokoro-wine mb-1">Imagen (del Almacén)</label>
           <select
             value={imageUrl}
             onChange={(e) => setImageUrl(e.target.value)}
             className="w-full rounded-xl border border-kokoro-soft bg-kokoro-bg px-3.5 py-2.5 text-sm"
           >
-            {MEDIA_LIBRARY.map((m) => (
-              <option key={m.url} value={m.url}>
-                {m.label}
+            {mediaAssets.map((m) => (
+              <option key={m.id} value={m.url}>
+                [{m.folder}] {m.title}
               </option>
             ))}
           </select>

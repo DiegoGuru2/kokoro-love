@@ -35,6 +35,9 @@ export interface StoreSettings {
   tiktok_url: string;
   delivery_fee_standard: string;
   free_delivery_threshold: string;
+  // Optional Cloudinary CDN for Media Vault
+  cloudinary_cloud_name: string;
+  cloudinary_upload_preset: string;
 }
 
 export const DEFAULT_SETTINGS: StoreSettings = {
@@ -77,6 +80,8 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   tiktok_url: 'https://tiktok.com/@kokorolove.ec',
   delivery_fee_standard: '4.50',
   free_delivery_threshold: '65.00',
+  cloudinary_cloud_name: '',
+  cloudinary_upload_preset: '',
 };
 
 export const SETTING_DEFINITIONS: Array<{
@@ -120,7 +125,16 @@ export const SETTING_DEFINITIONS: Array<{
   { key: 'tiktok_url', group: 'contacto', label: 'Enlace de TikTok' },
   { key: 'delivery_fee_standard', group: 'contacto', label: 'Costo estándar de envío (USD)' },
   { key: 'free_delivery_threshold', group: 'contacto', label: 'Envío gratis desde (USD)' },
+  { key: 'cloudinary_cloud_name', group: 'contacto', label: 'Cloudinary Cloud Name (opcional)' },
+  { key: 'cloudinary_upload_preset', group: 'contacto', label: 'Cloudinary Upload Preset (opcional)' },
 ];
+
+export const MEDIA_FOLDERS = [
+  { value: 'productos', label: 'Productos' },
+  { value: 'categorias', label: 'Categorías' },
+  { value: 'banners', label: 'Banners y Portada' },
+  { value: 'marca', label: 'Marca y Logotipos' },
+] as const;
 
 export const RIBBON_COLORS = [
   { name: 'Vino Borgoña', hex: '#6E162B' },

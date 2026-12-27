@@ -12,9 +12,52 @@ import {
   orderItems,
   customizations,
   customers,
+  payments,
   auditLogs,
+  mediaAssets,
+  users,
+  roles,
+  sessions,
 } from '../db/schema';
 import { DEFAULT_SETTINGS, type StoreSettings } from './defaults';
+
+export interface MediaAssetItem {
+  id: number;
+  title: string;
+  folder: string;
+  storageProvider: string;
+  url: string;
+  mimeType: string;
+  fileSize: number;
+  width: number | null;
+  height: number | null;
+  altText: string | null;
+  createdAt: string;
+}
+
+export interface AdminUserItem {
+  id: number;
+  name: string;
+  email: string;
+  roleId: number | null;
+  roleName: string;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface RoleItem {
+  id: number;
+  name: string;
+  description: string | null;
+}
+
+export interface TableSummaryItem {
+  table: string;
+  label: string;
+  group: string;
+  rows: number;
+}
 
 export interface ProductWithDetails {
   id: number;
@@ -28,6 +71,7 @@ export interface ProductWithDetails {
   description: string;
   price: number;
   compareAtPrice: number | null;
+  costPrice: number | null;
   imageUrl: string;
   occasions: string[];
   customizable: boolean;
@@ -107,6 +151,70 @@ export async function getStoreSettings(): Promise<StoreSettings> {
   } catch (err) {
     console.error('[store] getStoreSettings fallback:', err);
     return { ...DEFAULT_SETTINGS };
+  }
+}
+
+export async function getMediaAssets(): Promise<MediaAssetItem[]> {
+  if (!isDatabaseConfigured()) return [];
+  try {
+    const db = getDb();
+    const rows = await db
+      .select({
+        id: mediaAssets.id,
+        title: mediaAssets.title,
+        folder: mediaAssets.folder,
+        storageProvider: mediaAssets.storageProvider,
+        url: mediaAssets.url,
+        mimeType: mediaAssets.mimeType,
+        fileSize: mediaAssets.fileSize,
+        width: mediaAssets.width,
+        height: mediaAssets.height,
+        altText: mediaAssets.altText,
+        createdAt: mediaAssets.createdAt,
+      })
+      .from(mediaAssets)
+      .orderBy(desc(mediaAssets.createdAt));
+
+    return rows.map((r) => ({
+      ...r,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  } catch (err) {
+    console.error('[store] getMediaAssets error:', err);
+    return [];
+  }
+}
+
+export async function getAdminUsersAndRoles(): Promise<{ users: AdminUserItem[]; roles: RoleItem[] }> {
+  if (!isDatabaseConfigured()) return { users: [], roles: [] };
+  try {
+    const db = getDb();
+    const [userRows, roleRows] = await Promise.all([
+      db.select().from(users).orderBy(asc(users.id)),
+      db.select().from(roles).orderBy(asc(roles.id)),
+    ]);
+    const roleMap = new Map(roleRows.map((r) => [r.id, r.name]));
+
+    return {
+      users: userRows.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        roleId: u.roleId,
+        roleName: (u.roleId ? roleMap.get(u.roleId) : null) || 'Administrador',
+        isActive: u.isActive,
+        lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
+        createdAt: u.createdAt.toISOString(),
+      })),
+      roles: roleRows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+      })),
+    };
+  } catch (err) {
+    console.error('[store] getAdminUsersAndRoles error:', err);
+    return { users: [], roles: [] };
   }
 }
 
@@ -219,6 +327,7 @@ export async function getProducts(onlyActive = true): Promise<ProductWithDetails
         description: p.description || '',
         price: Number(p.price),
         compareAtPrice: p.compareAtPrice ? Number(p.compareAtPrice) : null,
+        costPrice: p.costPrice ? Number(p.costPrice) : null,
         imageUrl: p.imageUrl,
         occasions: safeJsonParse<string[]>(p.occasionsJson, []),
         customizable: p.customizable,
@@ -327,15 +436,64 @@ export async function getOrdersWithDetails() {
   }));
 }
 
+export async function getDatabaseTablesSummary(): Promise<TableSummaryItem[]> {
+  if (!isDatabaseConfigured()) return [];
+  const db = getDb();
+  const defs = [
+    { table: 'roles', label: 'Roles y Permisos', group: 'Seguridad', ref: roles },
+    { table: 'users', label: 'Usuarios Administradores', group: 'Seguridad', ref: users },
+    { table: 'sessions', label: 'Sesiones Activas', group: 'Seguridad', ref: sessions },
+    { table: 'media_assets', label: 'Almacén de Imágenes', group: 'Contenido', ref: mediaAssets },
+    { table: 'categories', label: 'Categorías', group: 'Catálogo', ref: categories },
+    { table: 'products', label: 'Productos y Precios', group: 'Catálogo', ref: products },
+    { table: 'product_images', label: 'Galerías de Producto', group: 'Catálogo', ref: productImages },
+    { table: 'product_variants', label: 'Variaciones / Tamaños', group: 'Catálogo', ref: productVariants },
+    { table: 'inventory', label: 'Inventario y Stock', group: 'Catálogo', ref: inventory },
+    { table: 'customers', label: 'Clientes', group: 'Ventas', ref: customers },
+    { table: 'orders', label: 'Pedidos', group: 'Ventas', ref: orders },
+    { table: 'order_items', label: 'Detalles de Pedido', group: 'Ventas', ref: orderItems },
+    { table: 'customizations', label: 'Personalizaciones', group: 'Ventas', ref: customizations },
+    { table: 'payments', label: 'Pagos', group: 'Ventas', ref: payments },
+    { table: 'promotions', label: 'Promociones y Cupones', group: 'Marketing', ref: promotions },
+    { table: 'settings', label: 'Configuración CMS', group: 'Contenido', ref: settings },
+    { table: 'audit_logs', label: 'Auditoría', group: 'Seguridad', ref: auditLogs },
+  ] as const;
+
+  const counts = await Promise.all(
+    defs.map(async (d) => {
+      try {
+        const [r] = await db.select({ count: sql<number>`count(*)` }).from(d.ref);
+        return { table: d.table, label: d.label, group: d.group, rows: Number(r?.count || 0) };
+      } catch {
+        return { table: d.table, label: d.label, group: d.group, rows: 0 };
+      }
+    })
+  );
+  return counts;
+}
+
 export async function getAdminDashboardData() {
   const db = getDb();
-  const [allOrders, allProducts, allCategories, allCustomers, allPromos, recentAudit] = await Promise.all([
+  const [
+    allOrders,
+    allProducts,
+    allCategories,
+    allCustomers,
+    allPromos,
+    recentAudit,
+    allMedia,
+    usersAndRoles,
+    tablesSummary,
+  ] = await Promise.all([
     getOrdersWithDetails(),
     getProducts(false),
     getCategories(false),
     db.select().from(customers).orderBy(desc(customers.totalSpent)),
     getPromotions(false),
     db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(30),
+    getMediaAssets(),
+    getAdminUsersAndRoles(),
+    getDatabaseTablesSummary(),
   ]);
 
   const now = new Date();
@@ -358,12 +516,12 @@ export async function getAdminDashboardData() {
     .reduce((sum, o) => sum + o.total, 0);
 
   const totalRevenue = validOrders.reduce((sum, o) => sum + o.total, 0);
-  const pendingOrdersCount = allOrders.filter((o) => o.status === 'pendiente' || o.status === 'confirmado' || o.status === 'en_preparacion').length;
+  const pendingOrdersCount = allOrders.filter(
+    (o) => o.status === 'pendiente' || o.status === 'confirmado' || o.status === 'en_preparacion'
+  ).length;
 
-  // Low stock alerts
   const lowStockProducts = allProducts.filter((p) => p.stockQuantity <= p.lowStockThreshold);
 
-  // Top selling products by order items
   const salesByProduct = new Map<string, { name: string; image: string; units: number; revenue: number }>();
   for (const ord of validOrders) {
     for (const item of ord.items) {
@@ -382,7 +540,6 @@ export async function getAdminDashboardData() {
     .sort((a, b) => b.revenue - a.revenue)
     .slice(0, 5);
 
-  // Last 7 days chart
   const salesSeries: Array<{ label: string; total: number; count: number }> = [];
   const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   for (let i = 6; i >= 0; i--) {
@@ -412,6 +569,8 @@ export async function getAdminDashboardData() {
       lowStockCount: lowStockProducts.length,
       totalCustomers: allCustomers.length,
       activePromotions: allPromos.filter((p) => p.isActive).length,
+      totalMedia: allMedia.length,
+      totalUsers: usersAndRoles.users.length,
     },
     salesSeries,
     topProducts,
@@ -425,6 +584,10 @@ export async function getAdminDashboardData() {
       createdAt: c.createdAt.toISOString(),
     })),
     promotions: allPromos,
+    mediaAssets: allMedia,
+    adminUsers: usersAndRoles.users,
+    roles: usersAndRoles.roles,
+    tablesSummary,
     auditLogs: recentAudit.map((l) => ({
       ...l,
       createdAt: l.createdAt.toISOString(),
@@ -440,10 +603,15 @@ export async function checkDatabaseHealth() {
     const db = getDb();
     await db.execute(sql`SELECT 1 AS ok`);
     const [prodCount] = await db.select({ count: sql<number>`count(*)` }).from(products);
+    const [mediaCount] = await db.select({ count: sql<number>`count(*)` }).from(mediaAssets);
+    const [userCount] = await db.select({ count: sql<number>`count(*)` }).from(users);
     return {
       ok: true,
       configured: true,
+      tables: 17,
       productsCount: Number(prodCount?.count || 0),
+      mediaCount: Number(mediaCount?.count || 0),
+      usersCount: Number(userCount?.count || 0),
     };
   } catch (err) {
     return {

@@ -1,11 +1,24 @@
 import { useState } from 'react';
-import { Plus, Pencil, Trash2, Search, X, Image as ImageIcon, Loader2 } from 'lucide-react';
-import type { CategoryItem, ProductWithDetails } from '../../lib/store';
-import { MEDIA_LIBRARY, OCCASIONS } from '../../lib/defaults';
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Search,
+  X,
+  Image as ImageIcon,
+  Loader2,
+  DollarSign,
+  Check,
+  Upload,
+} from 'lucide-react';
+import type { CategoryItem, MediaAssetItem, ProductWithDetails } from '../../lib/store';
+import { OCCASIONS } from '../../lib/defaults';
+import { compressImageFile } from './AdminMediaTab';
 
 interface Props {
   products: ProductWithDetails[];
   categories: CategoryItem[];
+  mediaAssets: MediaAssetItem[];
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, type?: 'ok' | 'err') => void;
 }
@@ -17,9 +30,11 @@ interface ProductFormState {
   categoryId: string;
   price: string;
   compareAtPrice: string;
+  costPrice: string;
   shortDescription: string;
   description: string;
   imageUrl: string;
+  galleryImages: string[];
   occasions: string[];
   customizable: boolean;
   isFeatured: boolean;
@@ -37,9 +52,11 @@ const EMPTY_FORM: ProductFormState = {
   categoryId: '',
   price: '45.00',
   compareAtPrice: '',
+  costPrice: '20.00',
   shortDescription: '',
   description: '',
   imageUrl: '/images/cat-combos.jpg',
+  galleryImages: [],
   occasions: ['Cumpleaños', 'Aniversarios'],
   customizable: true,
   isFeatured: false,
@@ -51,13 +68,20 @@ const EMPTY_FORM: ProductFormState = {
   variants: [{ name: 'Edición Estándar', priceModifier: '0', colorHex: '#6E162B', stock: '15' }],
 };
 
-export default function AdminProductsTab({ products, categories, onRefresh, onNotify }: Props) {
+export default function AdminProductsTab({ products, categories, mediaAssets, onRefresh, onNotify }: Props) {
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
+  const [quickPriceMode, setQuickPriceMode] = useState(false);
+  const [priceDrafts, setPriceDrafts] = useState<
+    Record<number, { price: string; compareAtPrice: string; costPrice: string; stockQuantity: string }>
+  >({});
+  const [savingInlineId, setSavingInlineId] = useState<number | null>(null);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-  const [showGallery, setShowGallery] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [galleryPickerMode, setGalleryPickerMode] = useState<'none' | 'primary' | 'extra'>('none');
 
   const filtered = products.filter((p) => {
     if (catFilter && String(p.categoryId || '') !== catFilter) return false;
@@ -68,16 +92,66 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
     return true;
   });
 
+  function getDraft(p: ProductWithDetails) {
+    return (
+      priceDrafts[p.id] || {
+        price: String(p.price),
+        compareAtPrice: p.compareAtPrice ? String(p.compareAtPrice) : '',
+        costPrice: p.costPrice != null ? String(p.costPrice) : '',
+        stockQuantity: String(p.stockQuantity),
+      }
+    );
+  }
+
+  function setDraftField(
+    p: ProductWithDetails,
+    field: 'price' | 'compareAtPrice' | 'costPrice' | 'stockQuantity',
+    val: string
+  ) {
+    const base = getDraft(p);
+    setPriceDrafts((prev) => ({
+      ...prev,
+      [p.id]: { ...base, [field]: val },
+    }));
+  }
+
+  async function saveInlinePrice(p: ProductWithDetails) {
+    const draft = getDraft(p);
+    setSavingInlineId(p.id);
+    try {
+      const res = await fetch(`/api/products/${p.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          price: Number(draft.price),
+          compareAtPrice: draft.compareAtPrice ? Number(draft.compareAtPrice) : null,
+          costPrice: draft.costPrice !== '' ? Number(draft.costPrice) : null,
+          stockQuantity: Number(draft.stockQuantity),
+        }),
+      });
+      if (res.ok) {
+        await onRefresh();
+        onNotify(`Precios y stock de "${p.name}" guardados en TiDB.`);
+      } else {
+        const d = await res.json();
+        onNotify(d.error || 'Error guardando precio.', 'err');
+      }
+    } finally {
+      setSavingInlineId(null);
+    }
+  }
+
   function openNew() {
     setForm({
       ...EMPTY_FORM,
       categoryId: categories[0] ? String(categories[0].id) : '',
     });
-    setShowGallery(false);
+    setGalleryPickerMode('none');
     setModalOpen(true);
   }
 
   function openEdit(p: ProductWithDetails) {
+    const extraGallery = p.images.map((im) => im.imageUrl).filter((u) => u && u !== p.imageUrl);
     setForm({
       id: p.id,
       name: p.name,
@@ -85,9 +159,11 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
       categoryId: p.categoryId ? String(p.categoryId) : '',
       price: String(p.price),
       compareAtPrice: p.compareAtPrice ? String(p.compareAtPrice) : '',
+      costPrice: p.costPrice != null ? String(p.costPrice) : '',
       shortDescription: p.shortDescription,
       description: p.description,
       imageUrl: p.imageUrl,
+      galleryImages: extraGallery,
       occasions: p.occasions,
       customizable: p.customizable,
       isFeatured: p.isFeatured,
@@ -106,7 +182,7 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
             }))
           : [{ name: 'Edición Estándar', priceModifier: '0', colorHex: '#6E162B', stock: String(p.stockQuantity) }],
     });
-    setShowGallery(false);
+    setGalleryPickerMode('none');
     setModalOpen(true);
   }
 
@@ -119,36 +195,45 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
     }));
   }
 
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleVaultUpload(e: React.ChangeEvent<HTMLInputElement>, target: 'primary' | 'extra') {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const maxDim = 900;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxDim || h > maxDim) {
-          if (w > h) {
-            h = Math.round((h * maxDim) / w);
-            w = maxDim;
-          } else {
-            w = Math.round((w * maxDim) / h);
-            h = maxDim;
-          }
-        }
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, w, h);
-        const compressed = canvas.toDataURL('image/jpeg', 0.82);
-        setForm((prev) => ({ ...prev, imageUrl: compressed }));
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
+    setUploadingPhoto(true);
+    try {
+      const { dataUrl, width, height, mimeType } = await compressImageFile(file);
+      const title = form.name.trim() || file.name.replace(/\.[^.]+$/, '') || 'Foto Producto';
+      const res = await fetch('/api/media', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          folder: 'productos',
+          dataBase64: dataUrl,
+          mimeType,
+          width,
+          height,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.asset?.url) {
+        onNotify(data.error || 'No se pudo subir la foto.', 'err');
+        return;
+      }
+      if (target === 'primary') {
+        setForm((prev) => ({ ...prev, imageUrl: data.asset.url }));
+      } else {
+        setForm((prev) => ({
+          ...prev,
+          galleryImages: [...prev.galleryImages, data.asset.url],
+        }));
+      }
+      await onRefresh();
+      onNotify('Foto subida al Almacén de Imágenes y asignada al producto.');
+    } catch {
+      onNotify('Error procesando la imagen.', 'err');
+    } finally {
+      setUploadingPhoto(false);
+    }
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -163,7 +248,9 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
         description: form.description,
         price: Number(form.price),
         compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
+        costPrice: form.costPrice !== '' ? Number(form.costPrice) : null,
         imageUrl: form.imageUrl,
+        galleryImages: form.galleryImages,
         occasions: form.occasions,
         customizable: form.customizable,
         isFeatured: form.isFeatured,
@@ -220,7 +307,7 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-1 flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 min-w-[220px]">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-kokoro-rosegold" />
             <input
               type="search"
@@ -244,14 +331,29 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={openNew}
-          className="btn-kokoro-primary inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          Nuevo Producto
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setQuickPriceMode((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-semibold transition cursor-pointer ${
+              quickPriceMode
+                ? 'border-kokoro-primary bg-kokoro-primary text-white'
+                : 'border-kokoro-soft bg-white text-kokoro-wine hover:bg-kokoro-surface'
+            }`}
+          >
+            <DollarSign className="h-3.5 w-3.5" />
+            {quickPriceMode ? 'Editando Precios Rápidos' : 'Edición Rápida de Precios'}
+          </button>
+
+          <button
+            type="button"
+            onClick={openNew}
+            className="btn-kokoro-primary inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            Nuevo Producto
+          </button>
+        </div>
       </div>
 
       {/* Product Table */}
@@ -260,82 +362,156 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
           <thead className="border-b border-kokoro-soft bg-kokoro-surface/70 text-[11px] font-bold uppercase tracking-wider text-kokoro-wine">
             <tr>
               <th className="px-5 py-3.5">Producto</th>
-              <th className="px-4 py-3.5">Categoría</th>
-              <th className="px-4 py-3.5">Precio</th>
-              <th className="px-4 py-3.5">Stock</th>
-              <th className="px-4 py-3.5">Estado</th>
+              <th className="px-3 py-3.5">Categoría</th>
+              <th className="px-3 py-3.5">Precio Venta</th>
+              <th className="px-3 py-3.5">Antes / Oferta</th>
+              <th className="px-3 py-3.5">Costo & Margen</th>
+              <th className="px-3 py-3.5">Stock</th>
               <th className="px-5 py-3.5 text-right">Acciones</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-kokoro-soft">
-            {filtered.map((p) => (
-              <tr key={p.id} className="hover:bg-kokoro-bg/60 transition">
-                <td className="px-5 py-3.5">
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={p.imageUrl}
-                      alt={p.name}
-                      className="h-12 w-12 rounded-xl object-cover bg-kokoro-surface shrink-0"
-                    />
-                    <div>
-                      <p className="font-semibold text-kokoro-wine">{p.name}</p>
-                      <p className="text-[11px] text-kokoro-ink/55">
-                        {p.sku} {p.isBestseller ? '· ★ Más vendido' : ''} {p.isFeatured ? '· Destacado' : ''}
-                      </p>
+            {filtered.map((p) => {
+              const draft = getDraft(p);
+              const saleVal = quickPriceMode ? Number(draft.price || 0) : p.price;
+              const costVal = quickPriceMode ? (draft.costPrice !== '' ? Number(draft.costPrice) : null) : p.costPrice;
+              const marginPct =
+                costVal != null && saleVal > 0 ? Math.round(((saleVal - costVal) / saleVal) * 100) : null;
+
+              return (
+                <tr key={p.id} className="hover:bg-kokoro-bg/60 transition">
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={p.imageUrl}
+                        alt={p.name}
+                        className="h-12 w-12 rounded-xl object-cover bg-kokoro-surface shrink-0"
+                      />
+                      <div>
+                        <p className="font-semibold text-kokoro-wine">{p.name}</p>
+                        <p className="text-[11px] text-kokoro-ink/55">
+                          {p.sku} · {p.images.length} foto(s)
+                          {!p.isActive ? ' · Oculto' : ''}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                </td>
-                <td className="px-4 py-3.5 text-xs text-kokoro-ink/75">{p.categoryName}</td>
-                <td className="px-4 py-3.5 font-semibold text-kokoro-wine">
-                  ${p.price.toFixed(2)}
-                  {p.compareAtPrice && (
-                    <span className="ml-1.5 text-xs font-normal text-kokoro-ink/40 line-through">
-                      ${p.compareAtPrice.toFixed(2)}
-                    </span>
-                  )}
-                </td>
-                <td className="px-4 py-3.5">
-                  <span
-                    className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                      p.stockQuantity <= p.lowStockThreshold
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-emerald-100 text-emerald-800'
-                    }`}
-                  >
-                    {p.stockQuantity} uds
-                  </span>
-                </td>
-                <td className="px-4 py-3.5">
-                  <span
-                    className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                      p.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-neutral-100 text-neutral-500'
-                    }`}
-                  >
-                    {p.isActive ? 'Activo' : 'Oculto'}
-                  </span>
-                </td>
-                <td className="px-5 py-3.5 text-right">
-                  <div className="inline-flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(p)}
-                      className="rounded-lg border border-kokoro-soft bg-white p-2 text-kokoro-wine hover:bg-kokoro-surface cursor-pointer"
-                      title="Editar"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(p)}
-                      className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-700 hover:bg-rose-100 cursor-pointer"
-                      title="Eliminar"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="px-3 py-3.5 text-xs text-kokoro-ink/75">{p.categoryName}</td>
+                  <td className="px-3 py-3.5">
+                    {quickPriceMode ? (
+                      <input
+                        type="number"
+                        step="0.50"
+                        value={draft.price}
+                        onChange={(e) => setDraftField(p, 'price', e.target.value)}
+                        className="w-24 rounded-lg border border-kokoro-primary/50 bg-kokoro-bg px-2.5 py-1.5 text-xs font-bold text-kokoro-wine"
+                      />
+                    ) : (
+                      <span className="font-bold text-kokoro-wine">${p.price.toFixed(2)}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3.5">
+                    {quickPriceMode ? (
+                      <input
+                        type="number"
+                        step="0.50"
+                        placeholder="—"
+                        value={draft.compareAtPrice}
+                        onChange={(e) => setDraftField(p, 'compareAtPrice', e.target.value)}
+                        className="w-24 rounded-lg border border-kokoro-soft bg-kokoro-bg px-2.5 py-1.5 text-xs"
+                      />
+                    ) : p.compareAtPrice ? (
+                      <span className="text-xs text-kokoro-ink/45 line-through">${p.compareAtPrice.toFixed(2)}</span>
+                    ) : (
+                      <span className="text-xs text-kokoro-ink/35">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3.5">
+                    {quickPriceMode ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          step="0.50"
+                          placeholder="Costo"
+                          value={draft.costPrice}
+                          onChange={(e) => setDraftField(p, 'costPrice', e.target.value)}
+                          className="w-20 rounded-lg border border-kokoro-soft bg-kokoro-bg px-2 py-1.5 text-xs"
+                        />
+                        {marginPct !== null && (
+                          <span className="text-[11px] font-bold text-emerald-700">{marginPct}%</span>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-xs">
+                        <span className="text-kokoro-ink/70">
+                          {p.costPrice != null ? `$${p.costPrice.toFixed(2)}` : '—'}
+                        </span>
+                        {marginPct !== null && (
+                          <span className="ml-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            +{marginPct}%
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-3 py-3.5">
+                    {quickPriceMode ? (
+                      <input
+                        type="number"
+                        value={draft.stockQuantity}
+                        onChange={(e) => setDraftField(p, 'stockQuantity', e.target.value)}
+                        className="w-18 rounded-lg border border-kokoro-soft bg-kokoro-bg px-2 py-1.5 text-xs font-semibold"
+                      />
+                    ) : (
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          p.stockQuantity <= p.lowStockThreshold
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        {p.stockQuantity} uds
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-5 py-3.5 text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      {quickPriceMode && (
+                        <button
+                          type="button"
+                          disabled={savingInlineId === p.id}
+                          onClick={() => saveInlinePrice(p)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer disabled:opacity-60"
+                        >
+                          {savingInlineId === p.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5" />
+                          )}
+                          Guardar
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openEdit(p)}
+                        className="rounded-lg border border-kokoro-soft bg-white p-2 text-kokoro-wine hover:bg-kokoro-surface cursor-pointer"
+                        title="Editar completo"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(p)}
+                        className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-700 hover:bg-rose-100 cursor-pointer"
+                        title="Eliminar"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -346,7 +522,7 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
           <div className="my-8 w-full max-w-3xl rounded-3xl bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-kokoro-soft pb-4 mb-5">
               <h3 className="font-display text-2xl font-bold text-kokoro-wine">
-                {form.id ? 'Editar Producto' : 'Registrar Nuevo Producto'}
+                {form.id ? 'Editar Producto, Precios e Imágenes' : 'Registrar Nuevo Producto'}
               </h3>
               <button
                 type="button"
@@ -358,8 +534,8 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
             </div>
 
             <form onSubmit={handleSave} className="space-y-5">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="sm:col-span-3">
                   <label className="block text-xs font-semibold text-kokoro-wine mb-1">Nombre del producto *</label>
                   <input
                     required
@@ -369,7 +545,7 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
                   />
                 </div>
 
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-kokoro-wine mb-1">Categoría</label>
                   <select
                     value={form.categoryId}
@@ -396,25 +572,37 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-kokoro-wine mb-1">Precio USD *</label>
+                  <label className="block text-xs font-semibold text-kokoro-wine mb-1">Precio Venta USD *</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={form.price}
                     onChange={(e) => setForm({ ...form, price: e.target.value })}
-                    className="w-full rounded-xl border border-kokoro-soft bg-kokoro-bg px-3.5 py-2.5 text-sm"
+                    className="w-full rounded-xl border border-kokoro-soft bg-kokoro-bg px-3.5 py-2.5 text-sm font-bold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-kokoro-wine mb-1">Precio anterior (tachado)</label>
+                  <label className="block text-xs font-semibold text-kokoro-wine mb-1">Precio Anterior (tachado)</label>
                   <input
                     type="number"
                     step="0.01"
                     value={form.compareAtPrice}
                     onChange={(e) => setForm({ ...form, compareAtPrice: e.target.value })}
                     placeholder="Opcional"
+                    className="w-full rounded-xl border border-kokoro-soft bg-kokoro-bg px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-kokoro-wine mb-1">Costo Interno USD</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={form.costPrice}
+                    onChange={(e) => setForm({ ...form, costPrice: e.target.value })}
+                    placeholder="Para calcular ganancia"
                     className="w-full rounded-xl border border-kokoro-soft bg-kokoro-bg px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -441,22 +629,31 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
                 </div>
               </div>
 
-              {/* Image URL + Gallery + Upload */}
-              <div className="rounded-2xl border border-kokoro-soft bg-kokoro-surface/50 p-4 space-y-3">
+              {/* Primary + Gallery Photos connected to Media Vault */}
+              <div className="rounded-2xl border border-kokoro-soft bg-kokoro-surface/55 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-kokoro-wine">Fotografía del producto *</label>
-                  <div className="flex items-center gap-2">
+                  <label className="text-xs font-semibold text-kokoro-wine">
+                    Fotografía Principal y Galería (Almacén de Imágenes) *
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setShowGallery((v) => !v)}
+                      onClick={() => setGalleryPickerMode(galleryPickerMode === 'primary' ? 'none' : 'primary')}
                       className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-kokoro-wine border border-kokoro-soft cursor-pointer"
                     >
                       <ImageIcon className="h-3.5 w-3.5" />
-                      Galería Kokoro
+                      Elegir del Almacén
                     </button>
                     <label className="inline-flex items-center gap-1 rounded-full bg-kokoro-wine px-3 py-1 text-[11px] font-semibold text-white cursor-pointer">
-                      Subir foto
-                      <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
+                      {uploadingPhoto ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                      Subir foto nueva
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingPhoto}
+                        onChange={(e) => handleVaultUpload(e, 'primary')}
+                        className="hidden"
+                      />
                     </label>
                   </div>
                 </div>
@@ -464,34 +661,99 @@ export default function AdminProductsTab({ products, categories, onRefresh, onNo
                 <div className="flex items-center gap-3">
                   <img
                     src={form.imageUrl}
-                    alt="Vista previa"
+                    alt="Principal"
                     className="h-16 w-16 rounded-xl object-cover border border-kokoro-soft bg-white shrink-0"
                   />
                   <input
                     required
                     value={form.imageUrl}
                     onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                    placeholder="URL de Cloudinary o ruta /images/..."
+                    placeholder="/api/media/... o URL de Cloudinary"
                     className="w-full rounded-xl border border-kokoro-soft bg-white px-3 py-2 text-xs"
                   />
                 </div>
 
-                {showGallery && (
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 pt-2">
-                    {MEDIA_LIBRARY.map((m) => (
+                {/* Extra Gallery Images */}
+                <div className="pt-2 border-t border-kokoro-soft/70 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-kokoro-ink/75">
+                      Fotos adicionales de galería ({form.galleryImages.length})
+                    </span>
+                    <div className="flex items-center gap-2">
                       <button
-                        key={m.url}
                         type="button"
-                        onClick={() => {
-                          setForm({ ...form, imageUrl: m.url });
-                          setShowGallery(false);
-                        }}
-                        className="overflow-hidden rounded-xl border border-kokoro-soft hover:ring-2 hover:ring-kokoro-primary cursor-pointer"
-                        title={m.label}
+                        onClick={() => setGalleryPickerMode(galleryPickerMode === 'extra' ? 'none' : 'extra')}
+                        className="text-[11px] font-semibold text-kokoro-primary hover:underline cursor-pointer"
                       >
-                        <img src={m.url} alt={m.label} className="aspect-square w-full object-cover" />
+                        + Agregar del Almacén
                       </button>
-                    ))}
+                      <label className="text-[11px] font-semibold text-kokoro-wine hover:underline cursor-pointer">
+                        + Subir extra
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingPhoto}
+                          onChange={(e) => handleVaultUpload(e, 'extra')}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  {form.galleryImages.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {form.galleryImages.map((u, idx) => (
+                        <div key={`${u}-${idx}`} className="relative h-14 w-14 overflow-hidden rounded-xl border border-kokoro-soft">
+                          <img src={u} alt="" className="h-full w-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                galleryImages: prev.galleryImages.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="absolute right-0.5 top-0.5 rounded-full bg-black/70 p-0.5 text-white cursor-pointer"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {galleryPickerMode !== 'none' && (
+                  <div className="space-y-2 rounded-2xl bg-white p-3 border border-kokoro-soft">
+                    <p className="text-[11px] font-bold text-kokoro-wine">
+                      {galleryPickerMode === 'primary'
+                        ? 'Haz clic para elegir la foto principal:'
+                        : 'Haz clic para agregar una foto adicional a la galería:'}
+                    </p>
+                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-48 overflow-y-auto">
+                      {mediaAssets.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            if (galleryPickerMode === 'primary') {
+                              setForm((prev) => ({ ...prev, imageUrl: m.url }));
+                              setGalleryPickerMode('none');
+                            } else {
+                              if (!form.galleryImages.includes(m.url) && m.url !== form.imageUrl) {
+                                setForm((prev) => ({
+                                  ...prev,
+                                  galleryImages: [...prev.galleryImages, m.url],
+                                }));
+                              }
+                            }
+                          }}
+                          className="overflow-hidden rounded-xl border border-kokoro-soft hover:ring-2 hover:ring-kokoro-primary cursor-pointer"
+                          title={m.title}
+                        >
+                          <img src={m.url} alt={m.title} className="aspect-square w-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

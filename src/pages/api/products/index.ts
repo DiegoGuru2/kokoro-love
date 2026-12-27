@@ -46,6 +46,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       description: data.description || '',
       price: data.price.toFixed(2),
       compareAtPrice: data.compareAtPrice ? data.compareAtPrice.toFixed(2) : null,
+      costPrice: data.costPrice != null ? data.costPrice.toFixed(2) : null,
       imageUrl: data.imageUrl,
       occasionsJson: JSON.stringify(data.occasions),
       customizable: data.customizable,
@@ -56,13 +57,17 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
     const [created] = await db.select().from(products).where(eq(products.slug, slug)).limit(1);
 
-    await db.insert(productImages).values({
-      productId: created.id,
-      imageUrl: data.imageUrl,
-      altText: data.name,
-      sortOrder: 0,
-      isPrimary: true,
-    });
+    // Save primary image + additional gallery images
+    const gallery = [data.imageUrl, ...(data.galleryImages || []).filter((u) => u && u !== data.imageUrl)];
+    for (let idx = 0; idx < gallery.length; idx++) {
+      await db.insert(productImages).values({
+        productId: created.id,
+        imageUrl: gallery[idx],
+        altText: data.name,
+        sortOrder: idx,
+        isPrimary: idx === 0,
+      });
+    }
 
     await db.insert(inventory).values({
       productId: created.id,

@@ -3,6 +3,7 @@ import {
   int,
   varchar,
   text,
+  mediumtext,
   decimal,
   boolean,
   timestamp,
@@ -47,19 +48,43 @@ export const sessions = mysqlTable(
   (table) => [index('sessions_user_idx').on(table.userId)]
 );
 
-// 4. Categories
+// 4. Media Assets (Centralized Image Vault — supports TiDB binary/base64, local /images/, and Cloudinary URLs)
+export const mediaAssets = mysqlTable(
+  'media_assets',
+  {
+    id: int('id').autoincrement().primaryKey(),
+    title: varchar('title', { length: 180 }).notNull(),
+    folder: varchar('folder', { length: 64 }).default('productos').notNull(), // 'productos' | 'categorias' | 'banners' | 'marca'
+    storageProvider: varchar('storage_provider', { length: 32 }).default('tidb').notNull(), // 'local' | 'tidb' | 'cloudinary' | 'external'
+    url: varchar('url', { length: 600 }).notNull(), // '/images/...' or '/api/media/12' or 'https://res.cloudinary.com/...'
+    mimeType: varchar('mime_type', { length: 80 }).default('image/jpeg').notNull(),
+    fileSize: int('file_size').default(0).notNull(),
+    width: int('width'),
+    height: int('height'),
+    dataBase64: mediumtext('data_base64'), // populated when storageProvider === 'tidb'
+    altText: varchar('alt_text', { length: 220 }),
+    uploadedByUserId: int('uploaded_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('media_assets_folder_idx').on(table.folder),
+    index('media_assets_created_idx').on(table.createdAt),
+  ]
+);
+
+// 5. Categories
 export const categories = mysqlTable('categories', {
   id: int('id').autoincrement().primaryKey(),
   name: varchar('name', { length: 120 }).notNull(),
   slug: varchar('slug', { length: 140 }).notNull().unique(),
   description: text('description'),
-  imageUrl: varchar('image_url', { length: 500 }),
+  imageUrl: varchar('image_url', { length: 600 }),
   displayOrder: int('display_order').default(0).notNull(),
   isActive: boolean('is_active').default(true).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-// 5. Products
+// 6. Products
 export const products = mysqlTable(
   'products',
   {
@@ -74,7 +99,8 @@ export const products = mysqlTable(
     description: text('description'),
     price: decimal('price', { precision: 10, scale: 2 }).notNull(),
     compareAtPrice: decimal('compare_at_price', { precision: 10, scale: 2 }),
-    imageUrl: text('image_url').notNull(),
+    costPrice: decimal('cost_price', { precision: 10, scale: 2 }),
+    imageUrl: mediumtext('image_url').notNull(),
     occasionsJson: text('occasions_json'),
     customizable: boolean('customizable').default(true).notNull(),
     customizationOptionsJson: text('customization_options_json'),
@@ -90,7 +116,7 @@ export const products = mysqlTable(
   ]
 );
 
-// 6. Product Images
+// 7. Product Images (Multi-image gallery per product)
 export const productImages = mysqlTable(
   'product_images',
   {
@@ -98,7 +124,7 @@ export const productImages = mysqlTable(
     productId: int('product_id')
       .notNull()
       .references(() => products.id, { onDelete: 'cascade' }),
-    imageUrl: text('image_url').notNull(),
+    imageUrl: mediumtext('image_url').notNull(),
     altText: varchar('alt_text', { length: 200 }),
     sortOrder: int('sort_order').default(0).notNull(),
     isPrimary: boolean('is_primary').default(false).notNull(),
@@ -106,7 +132,7 @@ export const productImages = mysqlTable(
   (table) => [index('product_images_product_idx').on(table.productId)]
 );
 
-// 7. Product Variants
+// 8. Product Variants
 export const productVariants = mysqlTable(
   'product_variants',
   {
@@ -126,7 +152,7 @@ export const productVariants = mysqlTable(
   (table) => [index('product_variants_product_idx').on(table.productId)]
 );
 
-// 8. Inventory
+// 9. Inventory
 export const inventory = mysqlTable(
   'inventory',
   {
@@ -143,7 +169,7 @@ export const inventory = mysqlTable(
   (table) => [uniqueIndex('inventory_product_uniq').on(table.productId)]
 );
 
-// 9. Customers
+// 10. Customers
 export const customers = mysqlTable(
   'customers',
   {
@@ -164,7 +190,7 @@ export const customers = mysqlTable(
   (table) => [index('customers_phone_idx').on(table.phone)]
 );
 
-// 10. Orders
+// 11. Orders
 export const orders = mysqlTable(
   'orders',
   {
@@ -210,7 +236,7 @@ export const orders = mysqlTable(
   ]
 );
 
-// 11. Customizations
+// 12. Customizations
 export const customizations = mysqlTable(
   'customizations',
   {
@@ -232,7 +258,7 @@ export const customizations = mysqlTable(
   (table) => [index('customizations_order_idx').on(table.orderId)]
 );
 
-// 12. Order Items
+// 13. Order Items
 export const orderItems = mysqlTable(
   'order_items',
   {
@@ -244,7 +270,7 @@ export const orderItems = mysqlTable(
       onDelete: 'set null',
     }),
     productName: varchar('product_name', { length: 180 }).notNull(),
-    productImage: text('product_image'),
+    productImage: mediumtext('product_image'),
     variantName: varchar('variant_name', { length: 120 }),
     quantity: int('quantity').default(1).notNull(),
     unitPrice: decimal('unit_price', { precision: 10, scale: 2 }).notNull(),
@@ -257,7 +283,7 @@ export const orderItems = mysqlTable(
   (table) => [index('order_items_order_idx').on(table.orderId)]
 );
 
-// 13. Payments
+// 14. Payments
 export const payments = mysqlTable(
   'payments',
   {
@@ -275,7 +301,7 @@ export const payments = mysqlTable(
   (table) => [index('payments_order_idx').on(table.orderId)]
 );
 
-// 14. Promotions
+// 15. Promotions
 export const promotions = mysqlTable('promotions', {
   id: int('id').autoincrement().primaryKey(),
   code: varchar('code', { length: 48 }).notNull().unique(),
@@ -296,16 +322,16 @@ export const promotions = mysqlTable('promotions', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-// 15. CMS / Store Settings (Editable from Admin without touching code)
+// 16. CMS / Store Settings (Editable from Admin without touching code)
 export const settings = mysqlTable('settings', {
   key: varchar('setting_key', { length: 100 }).primaryKey(),
-  value: text('setting_value').notNull(),
+  value: mediumtext('setting_value').notNull(),
   group: varchar('setting_group', { length: 64 }).default('general').notNull(),
   label: varchar('label', { length: 140 }).notNull(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
 });
 
-// 16. Audit Logs
+// 17. Audit Logs
 export const auditLogs = mysqlTable(
   'audit_logs',
   {

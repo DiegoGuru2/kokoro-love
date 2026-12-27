@@ -7,7 +7,7 @@ interface Props {
 }
 
 export default function AdminLoginForm({ brandName, logoUrl }: Props) {
-  const [email, setEmail] = useState('admin@kokorolove.ec');
+  const [email, setEmail] = useState('dismardxy@gmail.com');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
