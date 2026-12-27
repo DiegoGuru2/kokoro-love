@@ -188,8 +188,8 @@ export default function CheckoutCart({
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
           <a
             href={orderSuccess.whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+            target={orderSuccess.whatsappUrl !== '#' ? '_blank' : undefined}
+            rel={orderSuccess.whatsappUrl !== '#' ? 'noopener noreferrer' : undefined}
             className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#25D366] px-7 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-[#1ebe5d]"
           >
             <MessageCircle className="h-5 w-5" />

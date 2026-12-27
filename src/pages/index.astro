@@ -2,7 +2,7 @@
 import MainLayout from '../layouts/MainLayout.astro';
 import ProductCard from '../components/ProductCard.astro';
 import { getCategories, getProducts, getPromotions, getStoreSettings } from '../lib/store';
-import { OCCASIONS } from '../lib/defaults';
+import { buildWhatsappHref, OCCASIONS } from '../lib/defaults';
 
 const [settings, categories, products, promotions] = await Promise.all([
   getStoreSettings(),
@@ -14,7 +14,11 @@ const [settings, categories, products, promotions] = await Promise.all([
 const featuredProducts = products.filter((p) => p.isFeatured || p.isBestseller).slice(0, 6);
 const displayProducts = featuredProducts.length > 0 ? featuredProducts : products.slice(0, 6);
 const firstPromo = promotions[0] || null;
-const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
+const waHref = buildWhatsappHref(
+  settings.whatsapp_number,
+  '¡Hola Kokoro Love! Quisiera cotizar un regalo personalizado.'
+);
+const isWaActive = waHref !== '#';
 ---
 
 <MainLayout settings={settings}>
@@ -315,9 +319,9 @@ const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
       </p>
       <div class="mt-6 flex flex-wrap justify-center gap-3">
         <a
-          href={`https://wa.me/${waClean}?text=${encodeURIComponent('¡Hola Kokoro Love! Quisiera cotizar un regalo personalizado.')}`}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={waHref}
+          target={isWaActive ? '_blank' : undefined}
+          rel={isWaActive ? 'noopener noreferrer' : undefined}
           class="btn-kokoro-primary rounded-full px-7 py-3.5 text-sm font-semibold"
         >
           Cotizar por WhatsApp

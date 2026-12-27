@@ -1,9 +1,16 @@
 ---
 import MainLayout from '../layouts/MainLayout.astro';
+import { buildWhatsappHref } from '../lib/defaults';
 import { getStoreSettings } from '../lib/store';
 
 const settings = await getStoreSettings();
-const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
+const waDirectHref = buildWhatsappHref(settings.whatsapp_number);
+const waChatHref = buildWhatsappHref(
+  settings.whatsapp_number,
+  '¡Hola Kokoro Love! Necesito ayuda para elegir un regalo personalizado.'
+);
+const isWaActive = waDirectHref !== '#';
+const waDataAttr = isWaActive ? (settings.whatsapp_number || '').replace(/\D/g, '') : '#';
 ---
 
 <MainLayout title="Contacto y Cobertura" settings={settings}>
@@ -25,7 +32,12 @@ const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
           <div class="space-y-3 text-sm text-kokoro-ink/80">
             <p>
               <strong class="block text-xs uppercase tracking-wider text-kokoro-rosegold">WhatsApp Boutique</strong>
-              <a href={`https://wa.me/${waClean}`} target="_blank" rel="noopener noreferrer" class="text-kokoro-primary font-semibold hover:underline">
+              <a
+                href={waDirectHref}
+                target={isWaActive ? '_blank' : undefined}
+                rel={isWaActive ? 'noopener noreferrer' : undefined}
+                class="text-kokoro-primary font-semibold hover:underline"
+              >
                 {settings.contact_phone}
               </a>
             </p>
@@ -46,9 +58,9 @@ const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
           </div>
 
           <a
-            href={`https://wa.me/${waClean}?text=${encodeURIComponent('¡Hola Kokoro Love! Necesito ayuda para elegir un regalo personalizado.')}`}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={waChatHref}
+            target={isWaActive ? '_blank' : undefined}
+            rel={isWaActive ? 'noopener noreferrer' : undefined}
             class="btn-kokoro-primary mt-2 inline-flex w-full items-center justify-center rounded-full py-3 text-sm font-semibold"
           >
             Chatear ahora por WhatsApp
@@ -62,7 +74,7 @@ const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
           Completa estos datos y abriremos WhatsApp con tu consulta lista para responderte al instante.
         </p>
 
-        <form id="contact-wa-form" class="mt-6 space-y-4" data-wa={waClean}>
+        <form id="contact-wa-form" class="mt-6 space-y-4" data-wa={waDataAttr}>
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
               <label class="block text-xs font-semibold text-kokoro-wine mb-1">Tu nombre *</label>
@@ -142,7 +154,11 @@ const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const fd = new FormData(form);
-        const wa = form.getAttribute('data-wa') || '593990000000';
+        const wa = (form.getAttribute('data-wa') || '#').trim();
+        if (!wa || wa === '#' || wa.replace(/\D/g, '').length < 7) {
+          alert('El enlace de WhatsApp aún está configurándose. Pronto habilitaremos nuestro número oficial.');
+          return;
+        }
         const lines = [
           '¡Hola Kokoro Love! Tengo una consulta personalizada:',
           '',

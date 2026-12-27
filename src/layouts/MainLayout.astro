@@ -4,7 +4,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CartDrawer from '../components/CartDrawer';
 import { getCategories, getStoreSettings } from '../lib/store';
-import { DEFAULT_SETTINGS, type StoreSettings } from '../lib/defaults';
+import { buildWhatsappHref, DEFAULT_SETTINGS, type StoreSettings } from '../lib/defaults';
 import { sanitizeHexColor, sanitizeMediaUrl } from '../lib/security';
 
 interface Props {
@@ -25,7 +25,11 @@ const pageDescription =
   Astro.props.description ||
   `${settings.brand_dicho} Arreglos florales, detalles en madera grabada, chocolates belgas y combos especiales en Guayaquil.`;
 
-const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
+const waHref = buildWhatsappHref(
+  settings.whatsapp_number,
+  '¡Hola Kokoro Love! Quisiera asesoría para un detalle personalizado.'
+);
+const isWaActive = waHref !== '#';
 const freeThreshold = Number(settings.free_delivery_threshold || 65);
 
 const safeLogo = sanitizeMediaUrl(settings.logo_url, DEFAULT_SETTINGS.logo_url);
@@ -71,9 +75,9 @@ const themeVars = `
 
     <!-- Floating WhatsApp Boutique Concierge -->
     <a
-      href={`https://wa.me/${waClean}?text=${encodeURIComponent('¡Hola Kokoro Love! Quisiera asesoría para un detalle personalizado.')}`}
-      target="_blank"
-      rel="noopener noreferrer"
+      href={waHref}
+      target={isWaActive ? '_blank' : undefined}
+      rel={isWaActive ? 'noopener noreferrer' : undefined}
       aria-label="Escribir por WhatsApp a Kokoro Love"
       class="fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-105 hover:bg-[#1ebe5d]"
     >

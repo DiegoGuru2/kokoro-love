@@ -1,5 +1,5 @@
 ---
-import type { StoreSettings } from '../lib/defaults';
+import { buildWhatsappHref, type StoreSettings } from '../lib/defaults';
 import type { CategoryItem } from '../lib/store';
 
 interface Props {
@@ -8,7 +8,8 @@ interface Props {
 }
 
 const { settings, categories = [] } = Astro.props;
-const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
+const waHref = buildWhatsappHref(settings.whatsapp_number);
+const isWaActive = waHref !== '#';
 ---
 
 <footer class="mt-20 border-t border-kokoro-soft bg-kokoro-surface/80 text-kokoro-ink">
@@ -70,9 +71,9 @@ const waClean = (settings.whatsapp_number || '593990000000').replace(/\D/g, '');
           <p>
             <span class="font-semibold text-kokoro-wine">WhatsApp:</span>{' '}
             <a
-              href={`https://wa.me/${waClean}`}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={waHref}
+              target={isWaActive ? '_blank' : undefined}
+              rel={isWaActive ? 'noopener noreferrer' : undefined}
               class="text-kokoro-primary hover:underline"
             >
               {settings.contact_phone}

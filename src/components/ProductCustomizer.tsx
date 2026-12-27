@@ -13,7 +13,7 @@ import {
   Truck,
 } from 'lucide-react';
 import type { ProductWithDetails } from '../lib/store';
-import { PRESENTATION_TYPES, RIBBON_COLORS } from '../lib/defaults';
+import { buildWhatsappHref, PRESENTATION_TYPES, RIBBON_COLORS } from '../lib/defaults';
 import { addToCart } from '../lib/cartStore';
 
 interface Props {
@@ -74,7 +74,6 @@ export default function ProductCustomizer({ product, whatsappNumber, brandMotto 
   }
 
   function buildDirectWhatsappUrl() {
-    const waClean = (whatsappNumber || '593990000000').replace(/\D/g, '');
     const text = [
       '¡Hola Kokoro Love! Quiero personalizar este detalle:',
       '',
@@ -90,8 +89,11 @@ export default function ProductCustomizer({ product, whatsappNumber, brandMotto 
     ]
       .filter(Boolean)
       .join('\n');
-    return `https://wa.me/${waClean}?text=${encodeURIComponent(text)}`;
+    return buildWhatsappHref(whatsappNumber, text);
   }
+
+  const directWaHref = buildDirectWhatsappUrl();
+  const isDirectWaActive = directWaHref !== '#';
 
   return (
     <div className="grid gap-8 lg:gap-10 lg:grid-cols-12 items-start">
@@ -441,9 +443,9 @@ export default function ProductCustomizer({ product, whatsappNumber, brandMotto 
           </div>
 
           <a
-            href={buildDirectWhatsappUrl()}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={directWaHref}
+            target={isDirectWaActive ? '_blank' : undefined}
+            rel={isDirectWaActive ? 'noopener noreferrer' : undefined}
             className="flex w-full items-center justify-center gap-2 rounded-full border border-emerald-600/30 bg-emerald-50 py-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
           >
             <MessageCircle className="h-4 w-4" />

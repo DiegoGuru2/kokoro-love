@@ -69,7 +69,7 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
       } else if (key === 'promo_bar_active') {
         value = value === 'true' ? 'true' : 'false';
       } else if (key === 'whatsapp_number') {
-        value = value.replace(/[^\d+]/g, '').slice(0, 20);
+        value = value === '#' ? '#' : value.replace(/[^\d+]/g, '').slice(0, 20) || '#';
       }
 
       const existing = await db.select().from(settings).where(eq(settings.key, key)).limit(1);

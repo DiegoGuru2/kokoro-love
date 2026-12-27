@@ -14,6 +14,7 @@ import {
 } from '../../../db/schema';
 import { requireAdmin } from '../../../lib/auth';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '../../../lib/security';
+import { buildWhatsappHref } from '../../../lib/defaults';
 import { getOrdersWithDetails, getStoreSettings } from '../../../lib/store';
 import { createOrderSchema } from '../../../lib/validations';
 
@@ -312,8 +313,7 @@ export const POST: APIRoute = async ({ request }) => {
     lines.push(`*TOTAL: $${total.toFixed(2)} USD*`);
     if (input.notes) lines.push(`Notas: ${input.notes}`);
 
-    const waPhone = (storeSettings.whatsapp_number || '593990000000').replace(/\D/g, '');
-    const whatsappUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(lines.filter(Boolean).join('\n'))}`;
+    const whatsappUrl = buildWhatsappHref(storeSettings.whatsapp_number, lines.filter(Boolean).join('\n'));
 
     return new Response(
       JSON.stringify({

@@ -69,10 +69,10 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   hero_cta_primary: 'Explorar Catálogo',
   hero_cta_secondary: 'Personalizar mi Regalo',
   // Contact & Commerce
-  whatsapp_number: '593990000000',
+  whatsapp_number: '#',
   whatsapp_greeting: '¡Hola Kokoro Love! Me gustaría confirmar mi pedido personalizado:',
   contact_email: 'hola@kokorolove.ec',
-  contact_phone: '+593 99 000 0000',
+  contact_phone: '#',
   city: 'Guayaquil, Ecuador',
   address: 'Guayaquil · Entregas a domicilio en Urdesa, Samborondón, Ceibos, Kennedy y Norte/Sur',
   business_hours: 'Lunes a Sábado: 08:30 – 20:00 · Domingos: 09:00 – 15:00',
@@ -135,6 +135,14 @@ export const MEDIA_FOLDERS = [
   { value: 'banners', label: 'Banners y Portada' },
   { value: 'marca', label: 'Marca y Logotipos' },
 ] as const;
+
+export function buildWhatsappHref(rawNumber: string | null | undefined, text?: string): string {
+  const value = (rawNumber || '').trim();
+  if (!value || value === '#') return '#';
+  const digits = value.replace(/\D/g, '');
+  if (digits.length < 7) return '#';
+  return text ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : `https://wa.me/${digits}`;
+}
 
 export const RIBBON_COLORS = [
   { name: 'Vino Borgoña', hex: '#6E162B' },
